@@ -250,6 +250,14 @@ print("; ".join(missing))
   if probe.stdout().strip() != ''
     error('@0@ lacks @1@'.format(python.full_path(), probe.stdout().strip()))
   endif
+  # wxWidgets draws wx.ListCtrl itself on GTK, and gives GTK an object for each of its rows only from
+  # 3.3.4, which wxPython bundles from 4.3.2: with an older one, the settings dialog's categories and
+  # every other list in NVDA's own dialogs reach AT-SPI as an empty panel. Where the distribution's is
+  # older, a package installs 4.3.2 into the directory -Dprivate_modules names.
+  wx_version = run_command(python, '-c', 'import wx; print(wx.__version__)', check: true, env: probe_env).stdout().strip()
+  if not wx_version.version_compare('>=4.3.2')
+    error('@0@ has wxPython @1@, whose lists cannot be read; Linda needs wxPython 4.3.2 or later, which -Dprivate_modules can name a directory of'.format(python.full_path(), wx_version))
+  endif
   foreach name, without : optional_modules
     optional_probe = run_command(python, '-c', module_probe, name, '', check: true, env: probe_env)
     if optional_probe.stdout().strip() != ''
