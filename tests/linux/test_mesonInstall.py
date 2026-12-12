@@ -468,6 +468,30 @@ def test_louisWithoutTableInfoIsAWarning(tmp_path: Path):
 	assert "liblouis 3.35.0 or newer" in done.stdout, done.stdout[-3000:]
 
 
+def test_optionalModulesMissingAreWarnings(tmp_path: Path):
+	"""Modules not every distribution packages are named as warnings, with what is lost, and configure
+	goes on."""
+	missing = tmp_path / "missing"
+	missing.mkdir()
+	for name in ("fast_diff_match_patch", "fuzzysearch", "bleak"):
+		(missing / f"{name}.py").write_text("raise ImportError('not installed')\n", encoding="utf-8")
+	done = meson(
+		"setup",
+		str(tmp_path / "build"),
+		str(ROOT),
+		*options(tmp_path),
+		env={"PYTHONPATH": str(missing)},
+		timeout=300,
+	)
+	assert done.returncode == 0, done.stdout[-3000:]
+	for lost in (
+		"diffed by line with difflib",
+		"finds only the text as typed",
+		"Bluetooth LE braille displays",
+	):
+		assert lost in done.stdout, done.stdout[-3000:]
+
+
 def test_noCldrDataNamesBothOptions(tmp_path: Path):
 	given = options(tmp_path, "cldr_data", "cldr_annotations")
 	done = meson(

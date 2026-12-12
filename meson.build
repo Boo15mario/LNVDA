@@ -210,19 +210,21 @@ if get_option('program')
   # What the Linux side imports beyond the standard library, and the GObject typelibs it asks for.
   # The last five are the Markdown extensions md2html builds the user guide with.
   modules = [
-    'bleak', 'configobj', 'cryptography', 'detect_secrets', 'fast_diff_match_patch', 'fuzzysearch',
+    'configobj', 'cryptography', 'detect_secrets',
     'gi', 'louis', 'lxml', 'markdown', 'nh3', 'pyphen', 'regex', 'requests', 'schedule',
     'serial', 'url_normalize', 'wx', 'xkbcommon', 'Xlib',
     'l2m4m', 'markdown_link_attr_modifier', 'mdx_gh_links', 'mdx_truly_sane_lists', 'pymdownx',
   ]
   typelibs = ['Atspi:2.0', 'Gdk:3.0', 'GdkX11:3.0', 'Gtk:3.0']
-  # What it imports where it is there, and does without where it is not: pywayland reads the keymap a
-  # Wayland compositor gives its clients, and without it a Wayland session's keys are read in the layout
-  # the desktop's settings name.
+  # What it imports where it is there, and does without where it is not, by what is lost without it.
+  # Not every distribution packages these.
   optional_modules = {
     'pywayland': 'in a Wayland session keys are read in the layout the desktop\'s settings name, not in the keymap the compositor compiled',
     'brlapi': 'braille displays driven by BRLTTY are not available; BRLTTY\'s Python bindings must be built for this interpreter',
     'libmathcat_py': 'math is not read with MathCAT; nix/mathcat.nix shows how to build MathCATForPython and its rules',
+    'fast_diff_match_patch': 'terminals and other changing text are diffed by line with difflib, whatever the diff algorithm setting',
+    'fuzzysearch': 'the add-on store\'s search finds only the text as typed, not near misses',
+    'bleak.args.winrt': 'Bluetooth LE braille displays are not available; bleak 1.0 or newer has what Linda uses',
   }
   module_probe = '''
 import importlib
