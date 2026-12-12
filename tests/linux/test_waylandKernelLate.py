@@ -13,6 +13,10 @@ the GTK 4 key probe shows what a program is given:
 	nix develop . -c tests/linux/wayland-gate SCRATCH -k test_waylandKernelLate
 """
 
+import queue
+import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 
@@ -458,10 +462,50 @@ source.stop()
 	assert [applied for _kept, _waiting, applied in value["latePasses"]] == [True]
 
 
+class Probe:
+	"""The key probe fixture and what it printed."""
+
+	def __init__(self) -> None:
+		self.process = subprocess.Popen(
+			[sys.executable, str(harness.HERE / "fixtures" / "apps" / "waylandKeyProbe.py")],
+			stdout=subprocess.PIPE,
+			text=True,
+		)
+		self._lines: queue.Queue[str] = queue.Queue()
+		threading.Thread(target=self._read, daemon=True).start()
+		self.backend = self.waitFor(lambda line: line.startswith("backend ")).split()[1]
+		self.waitFor(lambda line: line == "active")
+
+	def _read(self) -> None:
+		for line in self.process.stdout:
+			self._lines.put(line.rstrip("\n"))
+
+	def waitFor(self, predicate, timeout: float = 10) -> str:
+		end = time.monotonic() + timeout
+		while time.monotonic() < end:
+			try:
+				line = self._lines.get(timeout=0.1)
+			except queue.Empty:
+				continue
+			if predicate(line):
+				return line
+		raise AssertionError("the key probe never printed what was waited for")
+
+	def drain(self) -> list[str]:
+		lines = []
+		while True:
+			try:
+				lines.append(self._lines.get_nowait())
+			except queue.Empty:
+				return lines
+
+	def close(self) -> None:
+		self.process.terminate()
+		self.process.wait(5)
+
+
 @pytest.fixture(scope="module")
 def probe():
-	from test_waylandRig import Probe
-
 	p = Probe()
 	yield p
 	p.close()
