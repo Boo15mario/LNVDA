@@ -11,6 +11,7 @@ synthesizer is given, after symbols are spoken as words, so "Alt+P" is "Alt plus
 
 import time
 from collections.abc import Iterator
+from importlib.util import find_spec
 from pathlib import Path
 
 import desktopSession
@@ -300,7 +301,7 @@ def test_startAfterSignInIsOfferedAndSaysWhyThisCopyCannot(desktop: DesktopSessi
 
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 	step(desktop, "Return", "Settings... S 1 of 4")
-	step(desktop, "Return", "Categories: list", "General 1 of 19")
+	step(desktop, "Return", "Categories: list", f"General 1 of {len(CATEGORY_NAMES)}")
 	for _press in range(12):
 		mark = desktop.mark()
 		desktop.press("Tab")
@@ -426,27 +427,32 @@ def test_brailleViewerOpensAndClosesFromTheToolsMenu(desktop: DesktopSession):
 	assertExitedCleanly(nvda)
 
 
-#: The settings dialog's categories, nineteen, of which its list shows fifteen at a time.
-CATEGORY_NAMES = (
-	"General",
-	"Speech",
-	"Braille",
-	"Audio",
-	"Sound Themes",
-	"Privacy and Security",
-	"Vision",
-	"Keyboard",
-	"Mouse",
-	"Review Cursor",
-	"Object Presentation",
-	"Browse Mode",
-	"Document Formatting",
-	"Document Navigation",
-	"Remote Access",
-	"Resource Monitor",
-	"Math",
-	"Add-on Store",
-	"Advanced",
+#: The settings dialog's categories, of which its list shows fifteen at a time: nineteen, or eighteen
+#: without MathCAT, whose Math category linuxPlatform.ownGui leaves out where it is not installed.
+CATEGORY_NAMES = tuple(
+	name
+	for name in (
+		"General",
+		"Speech",
+		"Braille",
+		"Audio",
+		"Sound Themes",
+		"Privacy and Security",
+		"Vision",
+		"Keyboard",
+		"Mouse",
+		"Review Cursor",
+		"Object Presentation",
+		"Browse Mode",
+		"Document Formatting",
+		"Document Navigation",
+		"Remote Access",
+		"Resource Monitor",
+		"Math",
+		"Add-on Store",
+		"Advanced",
+	)
+	if name != "Math" or find_spec("libmathcat_py") is not None
 )
 
 
@@ -621,7 +627,7 @@ def test_settingsDialogFromTheMenuChangesTheNvdaKeysAndLayout(desktop: DesktopSe
 		"Linda Settings: General (normal configuration) dialog",
 		# The list is spoken before the item it has selected, as on Windows.
 		"Categories: list",
-		"General 1 of 19",
+		f"General 1 of {len(CATEGORY_NAMES)}",
 	)
 	time.sleep(SETTLE)
 	assert not [text for text in desktop.spokenSince(mark) if text.startswith("OK button")]
@@ -634,7 +640,7 @@ def test_settingsDialogFromTheMenuChangesTheNvdaKeysAndLayout(desktop: DesktopSe
 
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 	step(desktop, "Return", "Settings... S 1 of 4")
-	step(desktop, "Return", "Categories: list", "General 1 of 19")
+	step(desktop, "Return", "Categories: list", f"General 1 of {len(CATEGORY_NAMES)}")
 	downToKeyboard(desktop)
 	# Applied, and kept although the dialog was then cancelled.
 	step(desktop, "Tab", "Keyboard layout: combo box laptop collapsed Alt plus K")

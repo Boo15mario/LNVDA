@@ -11,12 +11,17 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from importlib.util import find_spec
 from pathlib import Path
 
 import desktopSession
 import harness
 import pytest
 from desktopSession import DesktopSession
+
+#: The settings dialog's categories: nineteen, or eighteen without MathCAT, whose Math category
+#: linuxPlatform.ownGui leaves out where it is not installed.
+CATEGORY_COUNT = 19 if find_spec("libmathcat_py") is not None else 18
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 NM_STAND_IN = harness.HERE / "fixtures" / "networkManager.py"
@@ -680,7 +685,7 @@ def test_resourceMonitorSettingsPanelSavesAndApplies(desktop: DesktopSession, tm
 		"Return",
 		"Linda Settings: General (normal configuration) dialog",
 		"Categories: list",
-		"General 1 of 19",
+		f"General 1 of {CATEGORY_COUNT}",
 	)
 	for index, category in enumerate(
 		(
@@ -702,7 +707,7 @@ def test_resourceMonitorSettingsPanelSavesAndApplies(desktop: DesktopSession, tm
 		),
 		start=2,
 	):
-		_step(desktop, "Down", f"{category} {index} of 19")
+		_step(desktop, "Down", f"{category} {index} of {CATEGORY_COUNT}")
 
 	# Change all 4 settings from defaults.
 	_step(
