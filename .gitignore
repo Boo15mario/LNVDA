@@ -4,6 +4,7 @@ source/comInterfaces/*.py
 *.log
 source/userConfig
 build
+/build-py3*/
 build_debug
 dist
 *.dll

@@ -33,10 +33,17 @@
           # NVDA pins Python 3.13. Staying on it keeps the imported code, and the
           # add-ons written against it, on the interpreter they were tested with
           # rather than on whatever python3 currently is.
-          pythonInterpreter = pkgs.python313.override {
-            self = pythonInterpreter;
-            packageOverrides = import ./nix/python-packages.nix;
-          };
+          pythonInterpreter = pythonWith pkgs.python313;
+          # A CPython with the packages nix/python-packages.nix adds or pins.
+          pythonWith =
+            base:
+            let
+              interpreter = base.override {
+                self = interpreter;
+                packageOverrides = import ./nix/python-packages.nix;
+              };
+            in
+            interpreter;
 
           # wxPython is 4.3 where this NVDA release pins 4.2: under 4.2 on GTK a
           # list control reaches AT-SPI as an empty panel, so its items cannot be
@@ -479,6 +486,15 @@
                 export LINDA_WINE_DIR=''${LINDA_WINE_DIR:-${wineBridge}}
               ''}
             '';
+          });
+
+          # The dev shell on the newer CPython distributions ship, which Linda's tests are run on as well
+          # as on 3.13: its interpreter comes first on PATH. Its Meson build is configured with it, in a
+          # build directory of its own. MathCAT 0.7.2's PyO3 stops at 3.13, so it has none.
+          devShells.python314 = self.devShells.${system}.default.overrideAttrs (old: {
+            nativeBuildInputs = [
+              ((pythonWith pkgs.python314).withPackages pythonPackages)
+            ] ++ old.nativeBuildInputs;
           });
         };
 
