@@ -492,6 +492,58 @@ def test_optionalModulesMissingAreWarnings(tmp_path: Path):
 		assert lost in done.stdout, done.stdout[-3000:]
 
 
+def test_prebuiltDocumentationIsInstalledWithoutTheModulesToBuildIt(tmp_path: Path):
+	"""A release tarball carries the documentation built, as user_docs-built, and -Dprebuilt_docs names
+	such a directory: it is installed as it is, and neither lxml nor the Markdown extensions the
+	documentation is built with, which few distributions package, are needed."""
+	prebuilt = tmp_path / "prebuilt" / "en"
+	prebuilt.mkdir(parents=True)
+	(prebuilt / "userGuide.html").write_text("<p>prebuilt guide</p>\n", encoding="utf-8")
+	missing = tmp_path / "missing"
+	missing.mkdir()
+	for name in (
+		"lxml",
+		"l2m4m",
+		"markdown_link_attr_modifier",
+		"mdx_gh_links",
+		"mdx_truly_sane_lists",
+		"pymdownx",
+	):
+		(missing / f"{name}.py").write_text("raise ImportError('not installed')\n", encoding="utf-8")
+	build = tmp_path / "build"
+	destDir = tmp_path / "dest"
+	env = {"PYTHONPATH": str(missing)}
+	for step in (
+		(
+			"setup",
+			str(build),
+			str(ROOT),
+			f"--prefix={PREFIX}",
+			*options(tmp_path),
+			f"-Dprebuilt_docs={prebuilt.parent}",
+		),
+		("compile", "-C", str(build)),
+		("install", "-C", str(build), "--destdir", str(destDir)),
+	):
+		done = meson(*step, env=env)
+		assert done.returncode == 0, f"meson {step[0]} failed:\n{done.stdout[-6000:]}\n{done.stderr[-6000:]}"
+	guide = destDir / PREFIX.lstrip("/") / "share" / "doc" / "linda" / "en" / "userGuide.html"
+	assert guide.read_text(encoding="utf-8") == "<p>prebuilt guide</p>\n"
+
+
+def test_prebuiltDocumentationWithoutAGuideIsRefused(tmp_path: Path):
+	done = meson(
+		"setup",
+		str(tmp_path / "build"),
+		str(ROOT),
+		*options(tmp_path),
+		f"-Dprebuilt_docs={tmp_path}",
+		timeout=300,
+	)
+	assert done.returncode != 0
+	assert f"{tmp_path} holds no en/userGuide.html" in done.stdout, done.stdout[-3000:]
+
+
 def test_noCldrDataNamesBothOptions(tmp_path: Path):
 	given = options(tmp_path, "cldr_data", "cldr_annotations")
 	done = meson(

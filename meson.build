@@ -207,14 +207,27 @@ if get_option('keyd_service')
 endif
 
 if get_option('program')
+  # The user guide, the commands quick reference and the change log, built already: what meson dist
+  # puts in a release tarball as user_docs-built, or a directory -Dprebuilt_docs names. With them the
+  # build needs neither lxml nor the Markdown extensions they are built with.
+  prebuilt_docs = get_option('prebuilt_docs')
+  if prebuilt_docs == '' and fs.is_dir(src / 'user_docs-built')
+    prebuilt_docs = src / 'user_docs-built'
+  endif
+  if prebuilt_docs != '' and not fs.is_file(prebuilt_docs / 'en' / 'userGuide.html')
+    error('@0@ holds no en/userGuide.html, so it is not documentation tools/build-artifacts wrote'.format(prebuilt_docs))
+  endif
+
   # What the Linux side imports beyond the standard library, and the GObject typelibs it asks for.
-  # The last five are the Markdown extensions md2html builds the user guide with.
   modules = [
     'configobj', 'cryptography', 'detect_secrets',
-    'gi', 'louis', 'lxml', 'markdown', 'nh3', 'pyphen', 'regex', 'requests', 'schedule',
+    'gi', 'louis', 'markdown', 'nh3', 'pyphen', 'regex', 'requests', 'schedule',
     'serial', 'url_normalize', 'wx', 'xkbcommon', 'Xlib',
-    'l2m4m', 'markdown_link_attr_modifier', 'mdx_gh_links', 'mdx_truly_sane_lists', 'pymdownx',
   ]
+  if prebuilt_docs == ''
+    # markdownTranslate's lxml, and the Markdown extensions md2html builds the user guide with.
+    modules += ['lxml', 'l2m4m', 'markdown_link_attr_modifier', 'mdx_gh_links', 'mdx_truly_sane_lists', 'pymdownx']
+  endif
   typelibs = ['Atspi:2.0', 'Gdk:3.0', 'GdkX11:3.0', 'Gtk:3.0']
   # What it imports where it is there, and does without where it is not, by what is lost without it.
   # Not every distribution packages these.
@@ -375,19 +388,27 @@ print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_fr
 
   # The user guide, the commands quick reference and the change log go beside the program's folder,
   # where NVDA looks for them when it runs from source.
-  docs = meson.current_build_dir() / 'user_docs'
-  built_artefacts = custom_target('artefacts',
-    output: 'artefacts.stamp',
-    command: [
-      python, '-B', src / 'tools' / 'build-artifacts',
-      '--docs-out', docs,
-      '--doc-languages', get_option('doc_languages'),
-      '--stamp', '@OUTPUT@',
-    ],
-    env: probe_env,
-    build_always_stale: true,
-    build_by_default: true,
-  )
+  if prebuilt_docs != ''
+    docs = prebuilt_docs
+    docs_targets = []
+  else
+    docs = meson.current_build_dir() / 'user_docs'
+    docs_targets = [custom_target('artefacts',
+      output: 'artefacts.stamp',
+      command: [
+        python, '-B', src / 'tools' / 'build-artifacts',
+        '--docs-out', docs,
+        '--doc-languages', get_option('doc_languages'),
+        '--stamp', '@OUTPUT@',
+      ],
+      env: probe_env,
+      build_always_stale: true,
+      build_by_default: true,
+    )]
+  endif
+  # A release tarball carries the documentation in every language, built, so that a distribution's
+  # build of it needs nothing to build it with.
+  meson.add_dist_script(python, '-B', src / 'tools' / 'build-artifacts', '--dist')
   subdir('source')
   install_data('linux/testHooks.py', install_dir: appdir / 'linuxPlatform', install_tag: 'runtime')
   meson.add_install_script(python, src / 'tools' / 'install-tree', docsdir, docs,
@@ -408,7 +429,7 @@ print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_fr
     if meson_cli.found()
       test('staged installation', python,
         args: ['-I', '-B', files('tests/linux/test_installPlan.py'), meson_cli.full_path(), meson.current_build_dir()],
-        depends: [built_artefacts] + native_targets + catalogues + cldr_targets,
+        depends: docs_targets + native_targets + catalogues + cldr_targets,
         suite: 'packaging',
         is_parallel: false,
       )
@@ -463,20 +484,20 @@ print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_fr
     # Tests rebuild processes, launch private desktops and check timing in those sessions.
     test('Python unit tests', rig,
       args: [python.full_path(), files('tests/linux/rununittests.py')], env: build_env,
-      depends: [built_artefacts] + native_targets + catalogues + cldr_targets, workdir: src, suite: 'linux-unit',
+      depends: docs_targets + native_targets + catalogues + cldr_targets, workdir: src, suite: 'linux-unit',
       is_parallel: false, timeout: 300,
     )
     has_pytest = run_command(python, '-c', 'import pytest', check: false).returncode() == 0
     if has_pytest
       test('Linux harness', rig,
         args: [python.full_path(), '-m', 'pytest', '-q', files('tests/linux/test_harness.py')],
-        env: build_env, depends: [built_artefacts] + native_targets + catalogues + cldr_targets,
+        env: build_env, depends: docs_targets + native_targets + catalogues + cldr_targets,
         workdir: src, suite: 'linux-rig', is_parallel: false, timeout: 300,
       )
       if prebuilt == ''
         test('PipeWire playback', rig,
           args: [python.full_path(), '-m', 'pytest', '-q', 'tests/linux/test_pipewireSink.py::test_everyFormatIsHeardAtItsLevel'],
-          env: build_env, depends: [built_artefacts, pwmon] + native_targets + catalogues + cldr_targets,
+          env: build_env, depends: docs_targets + [pwmon] + native_targets + catalogues + cldr_targets,
           workdir: src, suite: 'linux-audio', is_parallel: false, timeout: 180,
         )
       endif

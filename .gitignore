@@ -27,6 +27,7 @@ dlldata.c
 *.pdb
 .sconsign.dblite
 *.md.sub
+/user_docs-built/
 user_docs/developerGuide.html
 user_docs/*/*.html
 user_docs/*/*.md
