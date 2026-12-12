@@ -405,6 +405,24 @@ def test_configureRefusesAWxPythonWhoseListsCannotBeRead(tmp_path: Path):
 	), done.stdout[-3000:]
 
 
+def test_configureChecksTheWxPythonInThePrivateModules(tmp_path: Path):
+	"""-Dprivate_modules names the directory Linda puts ahead of site-packages, so configure checks the
+	wxPython there, the one Linda will import, and not the interpreter's own."""
+	private = tmp_path / "private"
+	(private / "wx").mkdir(parents=True)
+	(private / "wx" / "__init__.py").write_text('__version__ = "4.3.0"\n', encoding="utf-8")
+	done = meson(
+		"setup",
+		str(tmp_path / "build"),
+		str(ROOT),
+		*options(tmp_path),
+		f"-Dprivate_modules={private}",
+		timeout=300,
+	)
+	assert done.returncode != 0
+	assert "has wxPython 4.3.0, whose lists cannot be read" in done.stdout, done.stdout[-3000:]
+
+
 @pytest.mark.parametrize(
 	("option", "value", "message"),
 	[

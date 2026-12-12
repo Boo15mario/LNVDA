@@ -22,7 +22,7 @@ dependencies = [
 	"bleak==3.0.2",
 	"cryptography==50.0.2",
 	"pyserial==3.5",
-	"wxPython==4.3.0",
+	"wxPython==4.3.2",
 	"configobj",
 	"requests==2.34.2",
 	"url-normalize==3.0.1",
