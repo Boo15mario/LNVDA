@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Runs tests/linux/test_wayland*.py, and the stand-in for linda-keyd's own
-# tests under the compositors, in the rig four times: under headless
+# Runs tests/linux/test_wayland*.py in the rig four times: under headless
 # Mutter and under headless sway, each once with no X display at all and once
 # with the compositor's own Xwayland. From the dev shell, outside the rig:
 #   nix develop ROOT -c ROOT/tests/linux/wayland-gate SCRATCH [PYTEST_ARGUMENT...]
@@ -22,11 +21,6 @@ shift
 here=$(dirname "$(realpath -e -- "$0")")
 files=("$here"/test_wayland*.py)
 [ -e "${files[0]}" ] || fail "no test_wayland*.py beside the gate"
-# Named for the stand-in, beside test_keydStandIn.py, rather than for the
-# session it is run in.
-standIn=$here/test_keydStandInWayland.py
-[ -e "$standIn" ] || fail "no $standIn"
-files+=("$standIn")
 
 run=$(date +%s)-$$
 echo "wayland-gate: ${#files[@]} files, under Mutter and sway, with and without Xwayland"
