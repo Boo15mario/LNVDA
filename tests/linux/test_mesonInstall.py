@@ -236,6 +236,7 @@ def test_installPathsNameWhatTheBuildFoundAndBuilt(installed: Installed):
 		"LINDA_OPENEVV_DRIVER_DIR": os.environ.get("LINDA_OPENEVV_DRIVER_DIR", ""),
 		"LINDA_WINE_DIR": None,
 		"LINDA_LOUIS_TABLES_DIR": os.environ["LINDA_LOUIS_TABLES_DIR"],
+		"LINDA_PRIVATE_MODULES_DIR": "",
 	}
 
 
@@ -399,6 +400,7 @@ def test_systemEspeakIsTheLibraryBySonameAndItsOwnData(tmp_path: Path):
 			"/nonexistent/python3",
 			"-Dpython names /nonexistent/python3, which is not a Python interpreter",
 		),
+		("private_modules", "/nonexistent", "-Dprivate_modules names /nonexistent, which is not a directory"),
 	],
 )
 def test_configureNamesWhatIsMissing(tmp_path: Path, option: str, value: str, message: str):

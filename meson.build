@@ -36,6 +36,16 @@ if get_option('program')
     error(python_name == '' ? 'No python3 was found on PATH; name Python 3.13 with -Dpython'
       : '-Dpython names @0@, which is not a Python interpreter'.format(python_name))
   endif
+  # Linda puts this directory ahead of the interpreter's site-packages, so configure's checks import
+  # from it too.
+  private_modules = get_option('private_modules')
+  if private_modules != '' and not fs.is_dir(private_modules)
+    error('-Dprivate_modules names @0@, which is not a directory'.format(private_modules))
+  endif
+  probe_env = environment()
+  if private_modules != ''
+    probe_env.prepend('PYTHONPATH', private_modules)
+  endif
   if not python.language_version().version_compare('>=3.13')
     error('Linda requires Python 3.13 or newer; @0@ is Python @1@'.format(
       python.full_path(), python.language_version(),
@@ -236,12 +246,12 @@ if "gi" in sys.modules:
             missing.append(f"the GObject typelib {namespace} {version}")
 print("; ".join(missing))
 '''
-  probe = run_command(python, '-c', module_probe, ' '.join(modules), ' '.join(typelibs), check: true)
+  probe = run_command(python, '-c', module_probe, ' '.join(modules), ' '.join(typelibs), check: true, env: probe_env)
   if probe.stdout().strip() != ''
     error('@0@ lacks @1@'.format(python.full_path(), probe.stdout().strip()))
   endif
   foreach name, without : optional_modules
-    optional_probe = run_command(python, '-c', module_probe, name, '', check: true)
+    optional_probe = run_command(python, '-c', module_probe, name, '', check: true, env: probe_env)
     if optional_probe.stdout().strip() != ''
       warning('@0@ lacks @1@, so @2@'.format(python.full_path(), optional_probe.stdout().strip(), without))
     endif
@@ -254,7 +264,7 @@ print("; ".join(missing))
 import louis
 
 print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_freeTableInfo") else louis.version())
-''', check: true)
+''', check: true, env: probe_env)
   if louis_probe.stdout().strip() != 'ok'
     error('@0@\'s louis module, for liblouis @1@, lacks getTableInfo, which braille needs; install liblouis @2@ or newer with the Python bindings of the same release'.format(
       python.full_path(), louis_probe.stdout().strip(), louis_minimum,
@@ -332,6 +342,7 @@ print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_fr
     'ICU_VERSION_MAJOR': icu_major,
     'OPENEVV_DRIVER_DIR': openevv,
     'LOUIS_TABLES_DIR': tables,
+    'PRIVATE_MODULES_DIR': private_modules,
   })
   install_config.set_quoted('LIB_DIR', pkglibdir)
   install_config.set_quoted('DATA_DIR', appdir)
@@ -363,6 +374,7 @@ print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_fr
       '--doc-languages', get_option('doc_languages'),
       '--stamp', '@OUTPUT@',
     ],
+    env: probe_env,
     build_always_stale: true,
     build_by_default: true,
   )
@@ -422,6 +434,9 @@ print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_fr
   build_env.set('LINDA_VBUF_LIB', lib_dir / 'libnvdaVbuf.so')
   build_env.set('LINDA_VBUF_ENGINE', lib_dir / 'libbre_vbuf.so')
   build_env.set('LINDA_PWSINK_LIB', lib_dir / 'libpwsink.so')
+  if private_modules != ''
+    build_env.set('LINDA_PRIVATE_MODULES_DIR', private_modules)
+  endif
   if wine_dev_dir != ''
     build_env.set('LINDA_WINE_DIR', wine_dev_dir)
   endif
