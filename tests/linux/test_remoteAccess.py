@@ -737,3 +737,32 @@ result = {
 		# Extended flag does not use the alphanumeric scan-code shortcut.
 		"extended_ignores_scan": 26 + 8,
 	}
+
+
+def test_outboundRemoteConnectionKeepsAliveAsOnWindows(tmp_path: Path):
+	done = harness.runChild(
+		tmp_path,
+		"""
+		import socket
+		from unittest import mock
+
+		# NVDA's imports form one cycle, which resolves only when entered where tests/unit enters it.
+		import appModuleHandler
+		from _remoteClient.transport import TCPTransport
+
+		transport = TCPTransport(mock.MagicMock(), ("localhost", 8090))
+		sock = transport.createOutboundSocket("localhost", 8090, insecure=True)
+		try:
+			result = {
+				"keepAlive": sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE),
+				"idle": sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE),
+				"interval": sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL),
+				"count": sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT),
+			}
+		finally:
+			sock.close()
+		""",
+	)
+	done.assertClean()
+	# Windows' SIO_KEEPALIVE_VALS (1, 60000, 2000), with the 10 probes Windows always sends.
+	assert done.value == {"keepAlive": 1, "idle": 60, "interval": 2, "count": 10}
