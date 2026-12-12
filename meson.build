@@ -266,22 +266,22 @@ print("; ".join(missing))
   endforeach
 
   # NVDA's braille reads each table's language through louis.getTableInfo, which the Python bindings
-  # have, with the lou_free* functions it calls, from liblouis 3.35.0.
-  louis_minimum = '3.35.0'
+  # have, with the lou_free* functions it calls, from liblouis 3.35.0. Without it the interface
+  # language stands in, as it does for a table that names none.
   louis_probe = run_command(python, '-c', '''
 import louis
 
 print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_freeTableInfo") else louis.version())
 ''', check: true, env: probe_env)
   if louis_probe.stdout().strip() != 'ok'
-    error('@0@\'s louis module, for liblouis @1@, lacks getTableInfo, which braille needs; install liblouis @2@ or newer with the Python bindings of the same release'.format(
-      python.full_path(), louis_probe.stdout().strip(), louis_minimum,
+    warning('@0@\'s louis module, for liblouis @1@, lacks getTableInfo, so braille takes the interface language for every table\'s; liblouis 3.35.0 or newer, with the Python bindings of the same release, has it'.format(
+      python.full_path(), louis_probe.stdout().strip(),
     ))
   endif
 
   dependency('atspi-2')
   icu = dependency('icu-uc')
-  louis = dependency('liblouis', version: '>=' + louis_minimum)
+  louis = dependency('liblouis')
   msgfmt = find_program('msgfmt')
 
   # NVDA's CLDR dictionaries: copied from nvda-cldr's generated tree, as NVDA ships them, or generated
