@@ -7,6 +7,7 @@ import builtins
 import os
 import site
 import sys
+import warnings
 
 _installed = False
 
@@ -51,6 +52,11 @@ def install() -> None:
 	if sys.platform != "linux":
 		raise RuntimeError(f"linuxPlatform is for Linux, not {sys.platform}")
 	_addPrivateModules()
+	# Python 3.14 warns of a return, break or continue in a finally block (PEP 765) as it compiles the
+	# module, which, run without bytecode as Linda is, it does at every start. NVDA's own code has a few,
+	# each marked noqa: B012 because it means to swallow what the try raised; ruff's B012 still finds
+	# any new one.
+	warnings.filterwarnings("ignore", r"'(return|break|continue)' in a 'finally' block", SyntaxWarning)
 	try:
 		import louis  # noqa: F401
 	except ImportError as e:
