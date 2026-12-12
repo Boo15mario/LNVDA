@@ -587,7 +587,7 @@ def controllerBins(tmp_path_factory: pytest.TempPathFactory) -> ControllerBins:
 	)
 	assert res.returncode == 0, f"wine/controller build failed:\n{res.stdout}\n{res.stderr}"
 
-	appsDir = harness.HERE / "e2e_wine" / "apps"
+	appsDir = harness.HERE / "fixtures" / "wine"
 	ctrlInc = harness.ROOT / "wine" / "controller"
 	testBinDir = tmp_path_factory.mktemp("wine-ctlr-test-apps")
 
