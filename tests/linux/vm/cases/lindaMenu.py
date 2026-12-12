@@ -1,4 +1,4 @@
-"""The fault xRouteMenuLeak records, ended by the kernel route: with a menu open, and with a program
+"""The X route's leak through a menu's grab, ended by the kernel route: with a menu open, and with a program
 that has taken the keyboard for itself as a password prompt does, the Linda key with T is spoken and
 never reaches the program. The same grab on the X route, with the helper stopped, still leaks, and is
 recorded as the expected failure it is there.
