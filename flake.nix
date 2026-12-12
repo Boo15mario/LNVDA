@@ -4,8 +4,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # A nixpkgs revision whose ruff is the release upstream's pyproject.toml
   # pins, which is the one its pre-commit runs over every file a merge
-  # brings in. Move it when upstream moves that pin; tests/linux/test_ruff.py
-  # fails until the two agree.
+  # brings in. Move it when upstream moves that pin.
   inputs.nixpkgs-ruff.url = "github:NixOS/nixpkgs/8b7dc2ca50dd99ca3af5af1436b06b5adb1e54c9";
   # The two stable releases, for the test guests of the older desktops alone (tests/linux/vm): 25.11
   # has GNOME 49 and Plasma 6.5, 26.05 GNOME 50 and Plasma 6.6. Linda and linda-keyd in those guests
