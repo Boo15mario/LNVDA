@@ -1,7 +1,6 @@
 # The programs the test guest runs for the test script: the session runner, the fake keyboard, the
 # key recorder, the test windows, the key capture helper's client, what pokes at the helper from
-# outside, the compositor's driver and the shell probe, each from guest/ (the probe from wl/) under a
-# name of its own, wrapped for GTK 3.
+# outside and the compositor's driver, each from guest/ under a name of its own, wrapped for GTK 3.
 {
   lib,
   stdenv,
@@ -27,7 +26,6 @@ let
     ground-window = "testWindow.py";
     ground-window4 = "testWindow4.py";
     ground-focus = "groundFocus.py";
-    ground-shell-probe = "shellProbe.py";
     ground-keyd-client = "keydClient.py";
     ground-poke = "poke.py";
   };
@@ -65,7 +63,6 @@ stdenv.mkDerivation {
     runHook preInstall
     mkdir -p $out/bin $out/libexec
     cp *.py $out/libexec/
-    cp ${./wl/shellProbe.py} $out/libexec/shellProbe.py
     ${builtins.concatStringsSep "\n" (
       map (name: ''
         makeWrapper ${python.interpreter} $out/bin/${name} --add-flags $out/libexec/${programs.${name}} ${

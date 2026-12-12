@@ -4,7 +4,7 @@ E17 found there (results/E17.md): through a window of Linda's own on GNOME, whic
 control, and through ext_data_control_manager_v1 on sway and Plasma. Linda runs its own clipboard
 code; a global plugin of the case's own copies as NVDA's commands do and reads as NVDA+c does. Each
 step's outcome is logged as an E17 line before anything is asserted. The cases wlGnomeClipboard,
-wlSwayClipboard and wlPlasmaClipboard run it.
+wlPlasmaClipboard runs it.
 
 The file has two halves. On the host, run(ground). In the guest, as clipboard-other, which a case's
 module installs (cases/wlGnomeClipboard.nix), the other program:
