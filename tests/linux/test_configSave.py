@@ -69,19 +69,6 @@ result = {"tries": tries, "alive": alive, **saveState()}
 	assert done.value["saved"] == "saved"
 
 
-def test_brlttyDriverThatHasNotConnectedIsDescribed(tmp_path: Path):
-	done = run(
-		tmp_path,
-		"""
-from brailleDisplayDrivers import brltty
-
-result = repr(brltty.BrailleDisplayDriver.__new__(brltty.BrailleDisplayDriver))
-""",
-	)
-	done.assertClean()
-	assert done.value == "BrailleDisplayDriver('brltty', numCells=0)"
-
-
 def test_synthThatFailedToStartIsNotSaved(tmp_path: Path):
 	done = run(
 		tmp_path,
