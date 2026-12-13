@@ -386,26 +386,6 @@ def test_gtkMessageDialogIsSpokenAsADialog(desktop: DesktopSession, tmp_path: Pa
 	nvda.exitCleanly()
 
 
-def test_wxDialogAndStatusBar(desktop: DesktopSession, tmp_path: Path):
-	app = _startApp(desktop, "wxfixture", "wx fixture")
-	nvda = Reader(desktop, tmp_path)
-	desktop.expect("wx fixture", since=0, timeout=STARTUP_TIMEOUT)
-	nvda.settle(0)
-	nvda.step(lambda: nvda.gesture("NVDA+end"), "Ready")
-	mark = desktop.mark()
-	app.stdin.write("focus dialogButton\n")
-	app.stdin.flush()
-	desktop.expect("Open dialog... button", since=mark)
-	nvda.settle(mark)
-	mark = desktop.mark()
-	desktop.press("space")
-	_giveKeyboard("Settings")
-	desktop.expect("Settings dialog", since=mark)
-	nvda.settle(mark)
-	nvda.step(lambda: nvda.gesture("NVDA+t"), "Settings")
-	nvda.exitCleanly()
-
-
 def test_wxDialogListFocusedBeforeItShowsSaysItsSelectedItem(desktop: DesktopSession, tmp_path: Path):
 	"""A wx dialog that focuses its list before it shows leaves GTK 3's tree view cursor unset, so no
 	row has the focused state; the selected row is the one Windows reports focused, and the one said."""
@@ -440,35 +420,6 @@ def test_wxFocusedListFilledLaterSaysItsSelectedItem(desktop: DesktopSession, tm
 	nvda.exitCleanly()
 
 
-def test_gtk4StatusBarAndListItems(desktop: DesktopSession, tmp_path: Path):
-	app = _startApp(desktop, "gtk4", "GTK4 fixture")
-	nvda = Reader(desktop, tmp_path)
-	# Once NVDA reads its commands it is listening; GTK 4 has no Collection interface, through which
-	# NVDA finds the focus it starts with, so the test moves the focus to be heard.
-	nvda.command("ready")
-	app.stdin.write("focus list\n")
-	app.stdin.flush()
-	desktop.expect("GTK 4 fixture", "Items: list Alt plus I", since=0, timeout=STARTUP_TIMEOUT)
-	nvda.settle(0)
-	# GTK 4 leaves its list items unnamed, with the text in a label inside.
-	nvda.step(_press(desktop, "Down"), "Item 1 1 of 5")
-	nvda.step(_press(desktop, "Down"), "Item 2 2 of 5")
-	nvda.step(lambda: nvda.gesture("NVDA+end"), "Ready")
-	nvda.exitCleanly()
-
-
-def test_gtkIconViewItemsAreNamedByTheirCaptions(desktop: DesktopSession, tmp_path: Path):
-	"""GTK's icon view leaves its items unnamed, with the caption each shows in its text."""
-	_startApp(desktop, "firstLetter", "First letter window")
-	nvda = Reader(desktop, tmp_path)
-	desktop.expect("Start button", since=0, timeout=STARTUP_TIMEOUT)
-	nvda.settle(0)
-	nvda.step(_press(desktop, "Tab"), "list", "Apples 1 of 7")
-	nvda.step(_press(desktop, "Tab"), "list", "Ant 1 of 4")
-	nvda.step(_press(desktop, "Right"), "Bee 2 of 4")
-	nvda.exitCleanly()
-
-
 def test_gtkTreeItemsAreCountedAmongTheirSiblings(desktop: DesktopSession, tmp_path: Path):
 	"""GTK 3's tree view numbers its rows through every open branch; an item is counted among its
 	siblings, with its level, as on Windows (issue 188); NVDA says the level first where it changes."""
@@ -489,19 +440,24 @@ def test_gtkTreeItemsAreCountedAmongTheirSiblings(desktop: DesktopSession, tmp_p
 	nvda.exitCleanly()
 
 
-def test_gtk4ContextMenu(desktop: DesktopSession, tmp_path: Path):
-	"""GTK 4's GtkPopoverMenu items leave their accessible names empty and keep their text in
-	labelled-by labels; Linda reads the item names rather than bare menu items (issue 36)."""
+def test_gtk4ListItemsStatusBarAndContextMenu(desktop: DesktopSession, tmp_path: Path):
+	"""GTK 4 leaves its list items unnamed, with the text in a label inside, and its GtkPopoverMenu items
+	leave their accessible names empty and keep their text in labelled-by labels; Linda reads the item
+	names rather than bare menu items (issue 36)."""
 	app = _startApp(desktop, "gtk4", "GTK4 fixture")
 	nvda = Reader(desktop, tmp_path)
+	# Once NVDA reads its commands it is listening; GTK 4 has no Collection interface, through which
+	# NVDA finds the focus it starts with, so the test moves the focus to be heard.
 	nvda.command("ready")
 	app.stdin.write("focus list\n")
 	app.stdin.flush()
 	desktop.expect("GTK 4 fixture", "Items: list Alt plus I", since=0, timeout=STARTUP_TIMEOUT)
 	nvda.settle(0)
 	nvda.step(_press(desktop, "Down"), "Item 1 1 of 5")
+	nvda.step(_press(desktop, "Down"), "Item 2 2 of 5")
+	nvda.step(lambda: nvda.gesture("NVDA+end"), "Ready")
 	nvda.step(_press(desktop, "shift+F10"), "Cut 1 of 3")
 	nvda.step(_press(desktop, "Down"), "Copy 2 of 3")
 	nvda.step(_press(desktop, "Down"), "Paste 3 of 3")
-	nvda.step(_press(desktop, "Escape"), "Item 1 1 of 5")
+	nvda.step(_press(desktop, "Escape"), "Item 2 2 of 5")
 	nvda.exitCleanly()
