@@ -12,6 +12,7 @@ from pathlib import Path
 import harness
 import network
 import pytest
+from brlapiSocket import socketDirectory  # noqa: F401
 from pipewireFixture import runningPipewire  # noqa: F401
 from pulseFixture import runningPulse  # noqa: F401
 

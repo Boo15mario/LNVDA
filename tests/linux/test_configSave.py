@@ -14,8 +14,8 @@ import socket
 from pathlib import Path
 
 import harness
+from brlapiSocket import SOCKET
 from inputChild import BRAILLE_DOWN, BRAILLE_UP, PRELUDE
-from test_brltty import SOCKET, socketDirectory  # noqa: F401
 
 #: What the code leaves in result about what is registered to be saved, and whether saving works.
 SAVE_STATE = """
@@ -40,7 +40,7 @@ def run(tmpPath: Path, code: str) -> harness.ChildResult:
 	return done
 
 
-def test_triesAtAMissingBrlttyLeaveNoDriverToSave(tmp_path: Path, socketDirectory: Path):  # noqa: F811
+def test_triesAtAMissingBrlttyLeaveNoDriverToSave(tmp_path: Path, socketDirectory: Path):
 	# What a BRLTTY that was killed leaves: its socket, with nothing listening on it.
 	with socket.socket(socket.AF_UNIX) as server:
 		server.bind(str(SOCKET))
