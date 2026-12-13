@@ -62,7 +62,7 @@ TRANSCRIPT = f"{LINDA_DIRECTORY}/transcript.jsonl"
 WINDOW_TITLE = "Ground window"
 USER = "alice"
 
-#: Linda's settings in every test, as tests/linux/test_keys.py has them, before a test's own.
+#: Linda's settings in every test, as configText in tests/linux/keySession.py has them, before a test's own.
 BASE_SETTINGS = {
 	"general": {
 		"language": "en",
