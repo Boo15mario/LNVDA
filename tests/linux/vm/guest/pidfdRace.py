@@ -1,13 +1,13 @@
-"""Admission judges the very process that connected, by the pidfd the helper takes as it accepts the
-connection. A process of the X session connects and ends, leaving the connection to a child of its
-own; its number is then given to another process of the same session and user, and only then does
-the connection say HELLO. Asked by number alone, logind, polkit and /proc would all describe that
-other process, which the helper would admit; it turns the caller away as ended, asking neither. The
-same caller still there when it says HELLO is welcomed, and polkit finds its unit by the pidfd the
-helper gave it, which polkit can only do with a pidfd.
+"""The race cases/keydAdmission.py runs in the guest, as root, to show that admission judges the very
+process that connected, by the pidfd the helper takes as it accepts the connection:
 
-This file is also the program that runs the race in the guest, as root, which keydPidfd.nix installs
-as ground-pidfd-race: ground-pidfd-race USER CGROUP ends|stays prints what happened as JSON.
+	pidfdRace.py USER CGROUP ends|stays
+
+A process of the session, in its control group CGROUP and as its user USER, connects and leaves the
+connection to a child of its own. With "ends" it then ends, and its number is given to another process
+of the same session and user before the connection says HELLO; with "stays" it is still there when the
+connection says HELLO. It prints what happened as one JSON object: the connector's number, the
+impostor's and its control group, and the helper's answer.
 """
 
 import json
@@ -19,17 +19,10 @@ import socket
 import struct
 import sys
 import time
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-	from ground import Ground
 
 SOCKET_PATH = "/run/linda-keyd/socket"
 HELLO, WELCOME, GOODBYE = 0x01, 0x81, 0x82
 GOODBYE_REASONS = {2: "NOT_IN_FRONT", 3: "NOT_AUTHORIZED", 4: "BUSY", 5: "NO_ANSWER", 6: "SILENT"}
-RACE = "/run/current-system/sw/bin/ground-pidfd-race"
-#: The tag keydPidfd.nix's polkit rule logs under.
-POLKIT_TAG = "ground-polkit"
 #: Long enough to outlast the race; each process is killed as soon as it is over.
 LIFE = 60
 
@@ -173,68 +166,8 @@ def race(user: str, cgroup: str, connectorEnds: bool) -> dict:
 	return result
 
 
-def _raceIn(ground: "Ground", cgroup: str, how: str) -> dict:
-	from ground import USER
-
-	result = json.loads(ground.shell(f"{RACE} {USER} {cgroup} {how}"))
-	ground.machine.log(f"the race, the caller {how}: {result}")
-	return result
-
-
-def _polkitLog(ground: "Ground", since: float) -> list[str]:
-	text = ground.shell(f"journalctl -o json --no-pager -t {POLKIT_TAG} 2>/dev/null || true")
-	lines = []
-	for line in text.splitlines():
-		if not line.strip():
-			continue
-		entry = json.loads(line)
-		message = entry.get("MESSAGE")
-		if isinstance(message, list):
-			message = bytes(message).decode(errors="replace")
-		if int(entry["__MONOTONIC_TIMESTAMP"]) / 1e6 >= since and "ground: process" in str(message):
-			lines.append(str(message))
-	return lines
-
-
-def run(ground: "Ground") -> None:
-	ground.openWindow()
-	ground.waitForHelper()
-	session = ground.shell("loginctl show-seat seat0 -P ActiveSession").strip()
-	unit = f"session-{session}.scope"
-	cgroup = ground.shell(f"systemctl show {unit} -P ControlGroup").strip()
-	assert cgroup.endswith(f"/{unit}"), cgroup
-
-	with ground.subtest("a caller that ended, whose number a process of the session took, is turned away"):
-		mark = ground.mark()
-		result = _raceIn(ground, cgroup, "ends")
-		caller = result["connector"]
-		assert result["impostor"] == caller, result
-		assert result["impostorCgroup"].endswith(f"/{unit}"), result
-		answer = result["answer"]
-		assert answer and answer["type"] == "GOODBYE", result
-		assert answer["reason"] == "NOT_IN_FRONT" and answer["text"] == f"process {caller} has ended", answer
-		ground.waitForHelperLog(f"turned away process {caller} ", mark)
-		said = [line for _t, line in ground.helperLog(mark)]
-		assert not any("admitted process" in line or f"process {caller} is" in line for line in said), said
-		asked = _polkitLog(ground, mark.t)
-		assert not asked, f"polkit was asked about the process that took the number: {asked}"
-
-	with ground.subtest("the same caller still there is welcomed, and polkit is given its pidfd"):
-		mark = ground.mark()
-		result = _raceIn(ground, cgroup, "stays")
-		caller = result["connector"]
-		assert result["answer"] == {"type": "WELCOME"}, result
-		said = ground.waitForHelperLog(f"admitted process {caller} ", mark)[1]
-		assert said.endswith(f"of session {session}"), said
-		asked = ground.waitFor(lambda: _polkitLog(ground, mark.t), "polkit's rule to log the question")
-		ground.machine.log(f"polkit: {asked}")
-		assert asked == [f"ground: process {caller} is in unit {unit}"], asked
-
-	with ground.subtest("every caller was held by a pidfd"):
-		said = [line for _t, line in ground.helperLog()]
-		assert not any("judged by their start time alone" in line for line in said), said
-
-
 if __name__ == "__main__":
+	if len(sys.argv) != 4 or sys.argv[3] not in ("ends", "stays"):
+		sys.exit("usage: pidfdRace.py USER CGROUP ends|stays")
 	user, cgroup, how = sys.argv[1:]
 	print(json.dumps(race(user, cgroup, how == "ends")))

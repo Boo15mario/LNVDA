@@ -1,6 +1,7 @@
 # The programs the test guest runs for the test script: the session runner, the fake keyboard, the
 # key recorder, the test windows, the key capture helper's client, what pokes at the helper from
-# outside and the compositor's driver, each from guest/ under a name of its own, wrapped for GTK 3.
+# outside, the pidfd race admission is held to and the compositor's driver, each from guest/ under a
+# name of its own, wrapped for GTK 3.
 {
   lib,
   stdenv,
@@ -28,6 +29,7 @@ let
     ground-focus = "groundFocus.py";
     ground-keyd-client = "keydClient.py";
     ground-poke = "poke.py";
+    ground-pidfd-race = "pidfdRace.py";
   };
   # GTK 4 for its window alone: the runner's environment, which everything a case starts inherits,
   # Linda among them, stays what it was before the GTK 4 window existed.
