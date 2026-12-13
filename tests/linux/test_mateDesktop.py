@@ -21,12 +21,10 @@ import desktopSession
 import harness
 import pytest
 from desktopSession import DesktopSession
+from mateApps import SESSION_CONFIG, WINDOW_TIMEOUT, makeFolder, startPluma
 
-SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
 STARTUP_BOUND = 60.0
-#: Seconds to wait for a window a program opens.
-WINDOW_TIMEOUT = 30.0
 TERMINAL = "Terminal fixture"
 #: Seconds from Tab, Alt held, to the window marco's switcher chose being named; about 0.05 s.
 SWITCHER_BOUND = 0.3
@@ -77,16 +75,6 @@ def assertQuitCleanly(desktop: DesktopSession, nvda: harness.Launch) -> None:
 	desktop.close()
 	assert nvda.process.returncode == 0, nvda.describe()
 	nvda.assertClean(logNames=("nvda.log",))
-
-
-def makeFolder(path: Path, *files: str) -> Path:
-	path.mkdir(parents=True, exist_ok=True)
-	for name in files:
-		if name.endswith("/"):
-			(path / name).mkdir()
-		else:
-			(path / name).write_text("hello\n")
-	return path
 
 
 def test_cajaFindsFilesByFirstLetter(desktop: DesktopSession, tmp_path: Path):
@@ -163,14 +151,6 @@ def test_cajaSelectsTheFolderLeftAfterASlowAnswerOrAQuickMove(desktop: DesktopSe
 	step(desktop, "control+1", "Icon View list")
 	step(desktop, "alt+Up", "docs", "sub 1 of 2")
 	assertQuitCleanly(desktop, nvda)
-
-
-def startPluma(desktop: DesktopSession, *paths: Path) -> str:
-	"""Start Pluma on paths and give it the keyboard; return its window's title."""
-	title = f"{paths[0].name} (~/{paths[0].parent.relative_to(Path.home())}) - Pluma"
-	desktop.startApp(["pluma", *map(str, paths)], title=title, timeout=WINDOW_TIMEOUT)
-	desktopSession.activate(title)
-	return title
 
 
 def test_gtkFileDialog(desktop: DesktopSession):

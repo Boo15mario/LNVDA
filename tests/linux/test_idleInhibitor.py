@@ -15,7 +15,7 @@ from pathlib import Path
 
 import harness
 from desktopSession import DesktopSession
-from test_mateDesktop import SESSION_CONFIG, desktop, makeFolder, startPluma  # noqa: F401
+from mateApps import SESSION_CONFIG, desktop, makeFolder, startPluma  # noqa: F401
 
 SERVICE = harness.HERE / "fixtures" / "idleServices.py"
 #: The transcript synth takes 10 ms a character, so that say all reads for minutes.
