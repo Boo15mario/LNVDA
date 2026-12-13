@@ -4,7 +4,6 @@ dialog closes, and how it copes with an application that stops answering.
 nix develop . -c tests/linux/rig python3 -m pytest tests/linux/test_atspiFocus.py
 """
 
-import errno
 import os
 import signal
 import subprocess
@@ -121,24 +120,16 @@ def windowManager(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
 
 
 class Probe:
-	"""The FIFO the probe plugin reads gestures from."""
+	"""The FIFO the probe plugin of launch reads gestures from."""
 
-	def __init__(self, path: Path) -> None:
+	def __init__(self, path: Path, launch: harness.Launch) -> None:
 		self.path = path
+		self.launch = launch
 		self._fd: int | None = None
 
 	def gesture(self, name: str, timeout: float = 30) -> None:
 		if self._fd is None:
-			deadline = time.monotonic() + timeout
-			while True:
-				try:
-					self._fd = os.open(self.path, os.O_WRONLY | os.O_NONBLOCK)
-					break
-				except OSError as e:
-					# No reader yet: the plugin has not started.
-					if e.errno != errno.ENXIO or time.monotonic() >= deadline:
-						raise
-					time.sleep(0.05)
+			self._fd = self.launch.openFifo(self.path, timeout)
 		os.write(self._fd, f"gesture {name}\n".encode())
 
 	def close(self) -> None:
@@ -165,7 +156,7 @@ def _startNVDA(desktop: DesktopSession, tmp_path: Path) -> tuple[harness.Launch,
 		config,
 		env={"LINDA_TEST_HOOKS_DIR": str(hooks), "LINDA_FOCUS_PROBE": str(fifo)},
 	)
-	return launch, Probe(fifo)
+	return launch, Probe(fifo, launch)
 
 
 def _waitUntilActive(title: str, timeout: float = 10) -> None:

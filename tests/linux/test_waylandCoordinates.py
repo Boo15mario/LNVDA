@@ -23,7 +23,6 @@ Under each compositor, through tests/linux/wayland-gate, or:
 	LINDA_RIG_COMPOSITOR=mutter nix develop . -c tests/linux/rig python3 -m pytest -q -s tests/linux/test_waylandCoordinates.py
 """
 
-import errno
 import json
 import os
 import shutil
@@ -485,25 +484,10 @@ class Reader:
 		self._commands: int | None = None
 		self._answered = 0
 
-	def _connect(self) -> int:
-		deadline = time.monotonic() + STARTUP_BOUND
-		while True:
-			try:
-				return os.open(self.fifo, os.O_WRONLY | os.O_NONBLOCK)
-			except OSError as e:
-				# Nobody reads the FIFO until Linda has loaded the plugin.
-				if (
-					e.errno != errno.ENXIO
-					or time.monotonic() >= deadline
-					or self.launch.process.poll() is not None
-				):
-					raise AssertionError(f"Linda never read its commands\n{self.launch.describe()}") from None
-			time.sleep(0.05)
-
 	def command(self, line: str) -> dict:
 		"""Send line and wait for its answer."""
 		if self._commands is None:
-			self._commands = self._connect()
+			self._commands = self.launch.openFifo(self.fifo, STARTUP_BOUND)
 		os.write(self._commands, f"{line}\n".encode())
 		deadline = time.monotonic() + ANSWER_BOUND
 		while True:

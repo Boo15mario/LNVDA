@@ -2,7 +2,6 @@
 runs as if NVDA had captured the keys, and listened to through the transcript synth; and the
 applications started and given the keyboard."""
 
-import errno
 import os
 import subprocess
 import time
@@ -105,24 +104,9 @@ class Reader:
 		self._commands: int | None = None
 		self.differences: list[str] = []
 
-	def _connect(self) -> int:
-		deadline = time.monotonic() + STARTUP_TIMEOUT
-		while True:
-			try:
-				return os.open(self.fifo, os.O_WRONLY | os.O_NONBLOCK)
-			except OSError as e:
-				# Nobody reads the FIFO until NVDA has loaded the plugin.
-				if (
-					e.errno != errno.ENXIO
-					or time.monotonic() >= deadline
-					or self.launch.process.poll() is not None
-				):
-					raise AssertionError(f"NVDA never read its commands\n{self.launch.describe()}") from None
-			time.sleep(0.05)
-
 	def command(self, line: str) -> None:
 		if self._commands is None:
-			self._commands = self._connect()
+			self._commands = self.launch.openFifo(self.fifo, STARTUP_TIMEOUT)
 		os.write(self._commands, f"{line}\n".encode())
 
 	def gesture(self, name: str) -> None:
