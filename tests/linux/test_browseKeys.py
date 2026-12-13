@@ -617,6 +617,26 @@ def test_keyUnderAHeldBrowseKeyIsDecidedByItself(desktop: DesktopSession, keyboa
 	quitNVDA(desktop, nvda)
 
 
+@pytest.mark.parametrize(("chord", "logged"), [("Menu", "ContextMenu"), ("shift+F10", "Shift+F10")])
+def test_contextMenuTakesTheArrowsFromBrowseMode(
+	desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path, chord: str, logged: str
+):
+	"""Firefox's context menu, opened from browse mode, takes the arrows (issue 35). Firefox says its
+	popup menu opens only with focus:, before any item is highlighted; until NVDA takes that for the
+	focus, browse mode keeps the arrows and the menu cannot be reached. Firefox opens no menu for
+	xdotool's Shift+F10, so the keys are typed on the rig's keyboard."""
+	nvda, page = startPage(desktop, tmp_path)
+	stepOn(keyboard, desktop, chord, "menu")
+	waitForCapture(nvda, "off")
+	# Back and Forward are unavailable on a page opened first, so the first item the arrow reaches is
+	# Reload.
+	stepOn(keyboard, desktop, "Down", "Reload 3 of 4")
+	stepOn(keyboard, desktop, "Escape", "Keys page document")
+	waitForCapture(nvda, "browse")
+	assert page.log() == [logged]
+	quitNVDA(desktop, nvda)
+
+
 #: Seconds a table navigation chord is held, so that it repeats, and how long after its release a row
 #: it moved to may still be said: the repeats then in flight, but none NVDA had CAPTURE_EXPIRY late.
 TABLE_HOLD = 1.5
