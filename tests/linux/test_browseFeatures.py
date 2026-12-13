@@ -458,12 +458,9 @@ class TestSemantics:
 		step(semantics, "Right", "1 hour, 7 minutes 5 seconds of 1 hour, 23 minutes")
 		step(semantics, "Escape", "Browse mode")
 
-
-class TestFindInPage:
-	"""Firefox's own find bar: the page is not read while the search is typed, and closing the find bar
-	reads the line with the match, where browse mode then goes on."""
-
 	def test_findAndClose(self, semantics: Session):
+		"""Firefox's own find bar: the page is not read while the search is typed, and closing the find
+		bar reads the line with the match, where browse mode then goes on."""
 		desktop = semantics.desktop
 		stepSaying(semantics, "Control_L+Home", "Semantics")
 		stepSaying(semantics, "ctrl+f", "edit")
@@ -473,15 +470,13 @@ class TestFindInPage:
 		time.sleep(1.0)
 		spoken = desktop.spokenSince(mark)
 		assert not any("radio button" in text for text in spoken), spoken
-		stepSaying(semantics, "Escape", "radio button not checked Large")
+		# Checked or not, as test_radioButtons left it.
+		stepSaying(semantics, "Escape", "checked Large")
 		stepSaying(semantics, "Down", "An ARIA heading")
 
-
-class TestElementsList:
-	"""NVDA+F7 lists the page's links, headings, form fields, buttons and landmarks in NVDA's own
-	dialog, which moves to or activates the one chosen."""
-
-	def test_filterAndActivate(self, semantics: Session):
+	def test_elementsListFilterAndActivate(self, semantics: Session):
+		"""NVDA+F7 lists the page's links, headings, form fields, buttons and landmarks in NVDA's own
+		dialog, which activates the one chosen."""
 		desktop = semantics.desktop
 		stepSaying(semantics, "Control_L+Home", "Semantics")
 		stepSaying(semantics, "Insert+F7", "Elements List dialog")
