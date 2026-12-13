@@ -221,12 +221,9 @@ class KeydClient:
 	def stop(self) -> None:
 		self.call("stop")
 
-	def verdicts(self, default: object = "pass", **keys: object) -> None:
-		"""How the client answers each press: "pass", "keep", "never", or {"after": S, "keep": B}."""
+	def verdicts(self, default: str = "pass", **keys: str) -> None:
+		"""How the client answers each press: "pass" or "keep"."""
 		self.call("verdicts", default=default, keys=keys)
-
-	def heartbeats(self, on: bool) -> None:
-		self.call("heartbeats", on=on)
 
 	@property
 	def pid(self) -> int:
