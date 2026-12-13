@@ -186,6 +186,14 @@ def _vbufEngine(value: str) -> None:
 	assert _elfFile(value).name == "libbre_vbuf.so", value
 
 
+def _mathcatLib(value: str) -> None:
+	assert _elfFile(value).name == "liblinda_mathcat.so", value
+
+
+def _mathcatDir(value: str) -> None:
+	assert (_directory(value) / "Rules" / "Languages" / "en" / "SimpleSpeak_Rules.yaml").is_file(), value
+
+
 def _cargoVendorDir(value: str) -> None:
 	# Every crate the engine's lock file names, as cargo vendor lays them out, for the Meson build.
 	directory = _directory(value)
@@ -257,6 +265,8 @@ VALIDATORS: dict[str, Callable[[str], None]] = {
 	"LINDA_PWMON": _pwmon,
 	"LINDA_VBUF_LIB": _vbufLib,
 	"LINDA_VBUF_ENGINE": _vbufEngine,
+	"LINDA_MATHCAT_LIB": _mathcatLib,
+	"LINDA_MATHCAT_DIR": _mathcatDir,
 	"LINDA_BENCH_BIN": _benchBin,
 	"LINDA_CARGO_VENDOR_DIR": _cargoVendorDir,
 	"PKG_CONFIG_PATH": _pkgConfigPath,
