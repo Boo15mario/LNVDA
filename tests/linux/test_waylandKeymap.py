@@ -2,10 +2,10 @@
 that make it found for the kernel source: the desktop's own where they make it, else the compositor's
 layouts named again with the desktop's options, or with the options its keymap carries.
 
-The tests for the X session hold the naming to keymaps xkbcommon makes as the compositors make them,
-and show that an X session never loads the module. The test marked for Mutter runs the feed against
-the rig's Mutter, given the keymap GNOME's shell compiles for two input sources; those marked for any
-compositor run it beside the rig's keymap. Run under the rig:
+The tests for the X session hold the naming to keymaps xkbcommon makes as the compositors make them;
+test_waylandRoute holds that the owner's X session never loads the module. The test marked for Mutter
+runs the feed against the rig's Mutter, given the keymap GNOME's shell compiles for two input sources;
+those marked for any compositor run it beside the rig's keymap. Run under the rig:
 
 	nix develop . -c tests/linux/rig python3 -m pytest tests/linux/test_waylandKeymap.py
 """
@@ -538,42 +538,6 @@ result = [first, second]
 	)
 	assert result.value == [None, None]
 	assert moduleRecords(result).count("Keyboard layout: no compositor socket to read its keymap from") == 2
-
-
-#: Linda's key route in an X session, as the owner's runs it, and what it imported.
-X11_CHILD = r"""
-import os, sys, time
-import linuxPlatform.keys as keys
-
-os.environ["DISPLAY"] = RIG_DISPLAY
-source = keys.createSource("auto", lambda message: None)
-source.start(lambda event: True)
-time.sleep(0.5)
-source.stop()
-result = {
-	"type": type(source).__name__,
-	"modules": sorted(
-		name for name in sys.modules if name.endswith("waylandKeymap") or name.split(".")[0] == "pywayland"
-	),
-}
-"""
-
-
-@pytest.mark.rigSession("x11")
-def test_anX11SessionNeverLoadsTheModule(tmp_path: Path):
-	done = harness.runChild(
-		tmp_path,
-		f"RIG_DISPLAY = {os.environ['DISPLAY']!r}\n" + X11_CHILD,
-		env={
-			"XDG_SESSION_TYPE": "x11",
-			"XDG_CURRENT_DESKTOP": "MATE",
-			"WAYLAND_DISPLAY": None,
-			"LINDA_SESSION_TYPE": None,
-		},
-		timeout=60,
-	)
-	assert done.error is None, f"{done.error}\n{done.stderr[-6000:]}"
-	assert done.value == {"type": "RoutedKeySource", "modules": []}
 
 
 # The feed, against the rig's compositors.

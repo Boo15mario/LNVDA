@@ -2,7 +2,8 @@
 memory, with the character the application inserted, and five that differ in the last eight have NVDA
 say once that its idea of the layout differs from the desktop's, logging counts and nothing typed.
 Nothing is compared in a protected field, in a terminal, for an insert of more than one character, or
-while an input method makes the characters; an X session has no check at all.
+while an input method makes the characters; test_waylandRoute holds that the owner's X session has no
+check at all.
 
 The check alone is held to its rules in a child; Linda itself, told the session is Wayland while the
 rig gives it the X display, is given a layout that differs from the display's on purpose: the
@@ -26,7 +27,6 @@ from desktopSession import DesktopSession
 from keydStandIn import StandIn
 from test_deletedCharacter import findField
 from test_keys import STARTUP_TIMEOUT, configText
-from test_waylandRoute import OWNER_SESSION
 
 #: The line as the source has it, and as Linda says it.
 LINE = "NVDA's idea of the keyboard layout differs from the desktop's"
@@ -448,33 +448,6 @@ result["dead before insert"] = counts()
 		"after shift": [2, 1],
 		"dead before insert": [3, 1],
 	}
-
-
-def test_anX11SessionHasNoCheck(tmp_path: Path):
-	"""In an X session nothing is noted and nothing compared: typedChars has no check, and the key
-	extension point has no handler of its."""
-	done = harness.runChild(
-		tmp_path,
-		r"""
-import NVDAHelper  # noqa: F401
-import inputCore
-from linuxPlatform import displayServer
-from linuxPlatform.atspi import typedChars
-
-result = {
-	"kind": displayServer.kind(),
-	"check": typedChars._layoutCheck is None,
-	"matches": typedChars.layoutMatches(),
-	"handlers": sorted(
-		getattr(handler, "__qualname__", repr(handler)) for handler in inputCore.decide_handleRawKey.handlers
-	),
-}
-""",
-		env=OWNER_SESSION,
-		timeout=60,
-	)
-	done.assertClean()
-	assert done.value == {"kind": "x11", "check": True, "matches": 0, "handlers": ["_noteTypingKey"]}
 
 
 # Linda itself, told it is in a Wayland session, typing into GTK 3's fields through the stand-in.

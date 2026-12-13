@@ -4,7 +4,7 @@ says so, and asks the helper again only once it is another or the user takes the
 present, by a character typed or by sway's listing, it is remembered for the desktop, and the rescue
 hint is not said at the next start. The lock echo proves nothing under a remapped Caps Lock, for a light
 the desktop never answered, for two presses of one light inside the wait, or once a typed character has
-matched. An X session builds no watch.
+matched. test_waylandRoute holds that the owner's X session builds no watch.
 
 Most of it runs in a child with the session forced, a stand-in for linda-keyd putting keys out on a
 sink whose lights a test can freeze, and for sway's listing a fake sway that answers its IPC; then
@@ -15,7 +15,6 @@ Linda itself in the X rig with the session forced, and under the rig's composito
 and through tests/linux/wayland-gate for the compositors.
 """
 
-import os
 import re
 import shutil
 import tempfile
@@ -30,7 +29,7 @@ from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import StandIn
 from test_keys import STARTUP_TIMEOUT, configText
 from test_waylandLayoutCheck import WINDOW_TITLE, typeInto
-from test_waylandRoute import HINT, LOST, OWNER_SESSION, runRouteChild
+from test_waylandRoute import HINT, LOST, runRouteChild
 
 ABSENT = (
 	"Keys NVDA passes on do not reach the desktop, so NVDA has let go of the keyboard. "
@@ -745,38 +744,6 @@ def test_theWatchsWordAsTheHelperLetsGoIsSetAside(tmp_path: Path):
 	assert value["virtual"] == {"blocked": False, "isKernel": True}
 	assert value["said"] == [HINT, LOST]
 	assert value["givenUp"] == 0
-
-
-# An X session.
-
-X11_CHILD = r"""
-import os, sys
-from linuxPlatform import displayServer
-import linuxPlatform.keys as keys
-
-os.environ["DISPLAY"] = RIG_DISPLAY
-source = keys.createSource("auto", lambda message: None)
-source.start(lambda event: True)
-time.sleep(0.5)
-source.stop()
-result = {
-	"type": type(source).__name__,
-	"watch": hasattr(source, "_watch"),
-	"modules": sorted(name for name in sys.modules if name.endswith(("deliveryWatch", "swayLayout"))),
-}
-"""
-
-
-@pytest.mark.rigSession("x11")
-def test_anX11SessionBuildsNoWatch(tmp_path: Path):
-	done = harness.runChild(
-		tmp_path,
-		f"import time\nRIG_DISPLAY = {os.environ['DISPLAY']!r}\n" + X11_CHILD,
-		env=OWNER_SESSION,
-		timeout=60,
-	)
-	assert done.error is None, f"{done.error}\n{done.stderr[-6000:]}"
-	assert done.value == {"type": "RoutedKeySource", "watch": False, "modules": []}
 
 
 # Linda itself, told the session is Wayland while the rig gives it the X display.

@@ -206,10 +206,23 @@ OWNER_CHILD = r"""
 import os, sys
 from logHandler import log
 import logging
+import NVDAHelper  # noqa: F401
+import inputCore
 from linuxPlatform import displayServer
+from linuxPlatform.atspi import typedChars
 import linuxPlatform.keys as keys
 from linuxPlatform.keys import route
 
+#: The modules of the Wayland session alone, none of which the owner's session imports.
+WAYLAND_MODULES = (
+	"waylandRoute",
+	"waylandEnvironment",
+	"atspiCapture",
+	"desktopLayout",
+	"deliveryWatch",
+	"swayLayout",
+	"waylandKeymap",
+)
 lines = []
 handler = logging.Handler(logging.DEBUG)
 handler.emit = lambda record: lines.append(record.getMessage())
@@ -229,10 +242,16 @@ result = {
 	"startedType": f"{type(started).__module__}.{type(started).__qualname__}",
 	"reason": reason,
 	"lines": [line for line in lines if line.startswith("Keys ")],
+	"watch": hasattr(started, "_watch"),
 	"modules": sorted(
 		name
 		for name in sys.modules
-		if name.rsplit(".", 1)[-1] in ("waylandRoute", "waylandEnvironment", "atspiCapture", "desktopLayout")
+		if name.rsplit(".", 1)[-1] in WAYLAND_MODULES or name.split(".")[0] == "pywayland"
+	),
+	"layoutCheck": typedChars._layoutCheck is None,
+	"layoutMatches": typedChars.layoutMatches(),
+	"keyHandlers": sorted(
+		getattr(handler, "__qualname__", repr(handler)) for handler in inputCore.decide_handleRawKey.handlers
 	),
 }
 """
@@ -240,7 +259,8 @@ result = {
 
 def test_ownerSessionGetsTodaysRoute(tmp_path: Path):
 	"""The owner's environment builds exactly RoutedKeySource, by rule 2, and starts it as before: no
-	Wayland route, capture feed, layout feed or environment is made, or even imported."""
+	Wayland route, capture feed, layout or keymap feed, delivery watch or environment is made, or even
+	imported, and typing has no layout check, only its own key handler."""
 	import os
 
 	done = harness.runChild(
@@ -257,7 +277,13 @@ def test_ownerSessionGetsTodaysRoute(tmp_path: Path):
 	assert value["lines"][0] == (
 		"Keys are read from the X display: linda-keyd is not running, as there is no /run/linda-keyd/socket"
 	)
+	assert value["watch"] is False
 	assert value["modules"] == []
+	assert (value["layoutCheck"], value["layoutMatches"], value["keyHandlers"]) == (
+		True,
+		0,
+		["_noteTypingKey"],
+	)
 
 
 # A Wayland session, in a child.
