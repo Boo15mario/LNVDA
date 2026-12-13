@@ -18,7 +18,7 @@ from pathlib import Path
 import harness
 import pytest
 from desktopSession import DesktopSession
-from test_ownGui import (
+from ownGuiSession import (
 	AT_START,
 	EXIT_BOUND,
 	STARTUP_BOUND,
