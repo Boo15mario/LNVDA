@@ -8,6 +8,7 @@ windows become active with no other listener running. Run under the rig:
 	nix develop . -c tests/linux/rig python3 -m pytest tests/linux/test_atspiCapture.py
 """
 
+import ast
 import json
 import os
 import textwrap
@@ -761,6 +762,22 @@ def test_windowActiveFourSecondsAfterItShowedIsFound(tmp_path: Path) -> None:
 		result = [found, givenUp]
 		""",
 	) == [[0.1, 0.5, 1.0, 2.0, 3.0, 4.5], [0.1, 0.5, 1.0, 2.0, 3.0, 4.5, 6.0]]
+
+
+def test_newWindowReadsAreTheFocusHandlers() -> None:
+	"""The feed's reads of a window that has shown are the focus handler's, read from both files' source,
+	as neither module imports the other."""
+
+	def constant(path: Path, name: str) -> object:
+		for node in ast.parse(path.read_text(encoding="utf-8")).body:
+			if isinstance(node, ast.Assign) and [target.id for target in node.targets] == [name]:
+				return ast.literal_eval(node.value)
+		raise AssertionError(f"no {name} in {path}")
+
+	platform = harness.SOURCE / "linuxPlatform"
+	reads = constant(platform / "keys" / "atspiCapture.py", "NEW_WINDOW_READS")
+	assert reads == constant(platform / "atspi" / "handler.py", "SHOWN_PROBE_SECONDS")
+	assert max(reads) > 4.1, reads
 
 
 def test_activeStateCountsOnlyForTopLevels(tmp_path: Path) -> None:
