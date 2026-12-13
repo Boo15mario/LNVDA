@@ -1,17 +1,17 @@
 """The locked session on a Wayland desktop, with Linda started by the session's autostarted runner and
-its keys taken by linda-keyd: Linda says the session is locked, reads the unlock prompt where the
-shell is on the accessibility bus and says nothing more where it is not, speaks none of the password
-typed there through the helper, and says the session is unlocked once it is. A page in browse mode
-lies below the lock: its quick navigation keys are Linda's before the lock and again after it, and
-while the session is locked they reach the prompt, which only accepts the password if each of its
-letters did.
+its keys taken by linda-keyd, which the cases wlGnomeShell and wlPlasmaShell run after the shell's
+other prompts: Linda says the session is locked, reads the unlock prompt where the shell is on the
+accessibility bus and says nothing more where it is not, speaks none of the password typed there
+through the helper, and says the session is unlocked once it is. A page in browse mode lies below the
+lock: its quick navigation keys are Linda's before the lock and again after it, and while the session
+is locked they reach the prompt, which only accepts the password if each of its letters did.
 
 Experiment E10 is written down along the way: which process owns the desktop's screen saver name,
 what its environment and logind say of its session, and what Linda's lock monitor made of it.
 
-The password is MARKER, set for the user at the start. Package SH types it into the shells' other
-password prompts with typePassword and passwordUnspoken, and holds the logs to it with
-assertPasswordAbsent.
+The password is MARKER, which the case sets for the user at its start. The cases type it into the
+shells' other password prompts with typePassword and passwordUnspoken too, and hold the logs to it
+with assertPasswordAbsent once everything is typed.
 """
 
 import json
@@ -27,7 +27,9 @@ if TYPE_CHECKING:
 #: The password, which no layer may log or speak. Browse mode's quick navigation letters come first,
 #: so that a capture left on for the page below the lock would keep them from the prompt.
 MARKER = "hkfe7rq3wz"
-UHID = "Ground uhid keyboard"
+#: Linda's settings over ground's for the case: the page below the lock is read from the top by the
+#: keys alone.
+LINDA_SETTINGS = {"virtualBuffers": {"autoSayAllOnPageLoad": "False"}}
 #: What Linda says as the lock begins and ends, sessionTracking's messages.
 LOCKED = "Screen locked"
 UNLOCKED = "Screen unlocked"
@@ -301,20 +303,21 @@ def waitForField(ground: "Ground", since: "Mark") -> None:
 
 
 def run(
-	ground: "Ground", *, promptIsRead: bool, raisePrompt: list[str], promptFault: str | None = None
+	ground: "Ground",
+	keyboard: "FakeKeyboard",
+	*,
+	promptIsRead: bool,
+	raisePrompt: list[str],
+	promptFault: str | None = None,
 ) -> dict:
-	"""The whole case on one desktop. promptIsRead says whether the shell probe found the desktop's
-	lock screen on the accessibility bus; raisePrompt is the keys that bring up its password field
-	once the lock screen shows, typed through the helper; promptFault names a fault, where there is
-	one today, that keeps Linda from reading the field all the same. Answers the figures for the log."""
+	"""The lock's subtests on one desktop, with MARKER the user's password and Linda started with
+	LINDA_SETTINGS on the kernel route, holding keyboard, a uhid keyboard. promptIsRead says whether the
+	shell probe found the desktop's lock screen on the accessibility bus; raisePrompt is the keys that
+	bring up its password field once the lock screen shows, typed through the helper; promptFault
+	names a fault, where there is one today, that keeps Linda from reading the field all the same.
+	Answers the figures for the log."""
 	figures: dict = {}
-	ground.shell(f"echo {USER}:{MARKER} | chpasswd")
-	ground.openWindow()
-	ground.waitForHelper()
-	keyboard = ground.uhidKeyboard(UHID)
-	# Read from the top by the keys alone.
-	ground.startLinda({"virtualBuffers": {"autoSayAllOnPageLoad": "False"}})
-	ground.waitForLindaLog(KERNEL_ROUTE, timeout=30)
+	assert ground.lindaLogRecords(KERNEL_ROUTE), "Linda is not on the kernel route"
 	session = activeSession(ground)
 
 	with ground.subtest("browse mode's H is Linda's before the lock"):
@@ -403,8 +406,4 @@ def run(
 		ground.waitForLindaLog(BROWSE_MODE, count=browseBefore + 1, timeout=30)
 		ground.settle(1)
 		headingByH(ground, keyboard, THIRD_HEADING)
-
-	with ground.subtest("the password is absent from Linda's log and the helper's journal"):
-		figures["the password's occurrences"] = assertPasswordAbsent(ground)
-		figures["E10 lines"] = [record for _t, record in ground.lindaLogRecords("Session lock:")]
 	return figures
