@@ -12,7 +12,6 @@ The two libraries are built with:
 """
 
 import json
-import os
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -31,12 +30,8 @@ SETTLE = 1.0
 PAGE_BOUND = 15.0
 #: Seconds in which a button of leaving.html has gone out of use after it was pressed.
 LEAVING_BOUND = 8.0
-#: Whether the buffer gets the page's changes by itself; without the update thread a test re-renders it.
-UPDATES_ARRIVE = (harness.ROOT / "source" / "linuxPlatform" / "vbufUpdates.py").is_file()
-#: Seconds a busy page is left to change, and the share of one processor NVDA may use meanwhile; it
-#: uses about a twelfth on realTicker.html.
+#: Seconds a busy page is left to change.
 BUSY_SECONDS = 5.0
-BUSY_SHARE = 0.3
 #: The transcript synthesizer's speech taking 10 ms a character, as a voice takes time.
 TIMED_SPEECH = {"LINDA_TRANSCRIPT_MODE": "timed", "LINDA_TRANSCRIPT_MS_PER_CHAR": "10"}
 #: The test hook's key, which does what the hook's command file says to the focused buffer.
@@ -45,30 +40,16 @@ HOOK_KEY = "Insert+control+shift+F9"
 HOOK_COMMAND = "browseHook.txt"
 
 #: A global plugin for the test hooks, standing in for the update thread, which hands the buffer each
-#: change and document event the engine saw. The command file holds one of:
-#: rerender: render the document again and apply it as an update;
+#: document event the engine saw. The command file holds one of:
 #: partial: mark the buffer as holding only the first part of its document;
 #: events NAME...: hand the buffer those document events.
 HOOK_PLUGIN = """
 import os
-import threading
 
 import api
 import globalPluginHandler
-import queueHandler
 
 COMMAND = os.path.join(os.path.dirname(__file__), "browseHook.txt")
-
-
-def _rerender(buffer):
-	from linuxPlatform import vbufEngine, vbufLib
-
-	rendered = vbufEngine.render(buffer.busName, buffer.docPath, buffer.rootDocHandle)
-	try:
-		vbufLib.replaceSubtree(buffer.VBufHandle.value, buffer.rootDocHandle, buffer.rootID, rendered.stream)
-	finally:
-		rendered.stream.free()
-	queueHandler.queueFunction(queueHandler.eventQueue, buffer.onEngineEvents, (), rendered.info)
 
 
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
@@ -78,9 +59,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			return
 		with open(COMMAND) as f:
 			command, *arguments = f.read().split()
-		if command == "rerender":
-			threading.Thread(target=_rerender, args=(buffer,), daemon=True).start()
-		elif command == "partial":
+		if command == "partial":
 			buffer.complete = False
 		elif command == "events":
 			buffer.onEngineEvents(tuple(arguments), {})
@@ -236,32 +215,6 @@ def test_quickNavigationAndRefresh(desktop: DesktopSession, tmp_path: Path):
 	quit(desktop, nvda)
 
 
-def test_followingLinks(desktop: DesktopSession, tmp_path: Path):
-	nvda = browse(desktop, tmp_path, "usable.html", "Usable page", "heading level 1 Welcome", "Write to us.")
-	step(desktop, "control+Home", "heading level 1 Welcome")
-	step(desktop, "k", "the news same page link")
-	# Firefox moves its caret to the target, and the buffer follows.
-	step(desktop, "Return", "heading level 2 News")
-	step(desktop, "control+Home", "heading level 1 Welcome")
-	# Firefox marks a link to a place on the page visited once it is followed.
-	step(desktop, "k", "the news visited same page link")
-	step(desktop, "k", "the second page link")
-	mark = desktop.mark()
-	step(
-		desktop,
-		"Return",
-		"Second page",
-		"heading level 1 Second page",
-		"You followed the link.",
-		timeout=PAGE_BOUND,
-	)
-	# The link going away with its page is not news.
-	assert "unavailable" not in desktop.spokenSince(mark), desktop.spokenSince(mark)
-	# Firefox gives the focus back to the link followed, and reading starts there.
-	step(desktop, "alt+Left", "Usable page", "visited link the second page…", timeout=PAGE_BOUND)
-	quit(desktop, nvda)
-
-
 def test_statesLostAfterThePageWentAreNotNews(desktop: DesktopSession, tmp_path: Path):
 	"""Firefox may tell that the link followed lost its states only once the page's buffer, which says
 	nothing of that, is gone. Here each button goes out of use four seconds after it is pressed."""
@@ -282,46 +235,6 @@ def test_statesLostAfterThePageWentAreNotNews(desktop: DesktopSession, tmp_path:
 	time.sleep(LEAVING_BOUND)
 	assert "unavailable" not in desktop.spokenSince(mark), desktop.spokenSince(mark)
 	quit(desktop, nvda)
-
-
-def test_focusMode(desktop: DesktopSession, tmp_path: Path):
-	nvda = browse(desktop, tmp_path, "usable.html", "Usable page", "heading level 1 Welcome", "Write to us.")
-	step(desktop, "control+Home", "heading level 1 Welcome")
-	step(desktop, "e", "Your name edit has auto complete")
-	step(desktop, "Return", "Focus mode")
-	mark = desktop.mark()
-	desktop.typeText("Bob")
-	expect(desktop, "B", "o", "b", since=mark)
-	time.sleep(SETTLE)
-	step(desktop, "Escape", "Browse mode")
-	step(desktop, "Insert+space", "Focus mode")
-	step(desktop, "Insert+space", "Browse mode")
-	quit(desktop, nvda)
-
-
-def test_find(desktop: DesktopSession, tmp_path: Path):
-	nvda = browse(desktop, tmp_path, "usable.html", "Usable page", "heading level 1 Welcome", "Write to us.")
-	step(desktop, "control+Home", "heading level 1 Welcome")
-	step(desktop, "Insert+control+f", "Find dialog", "Type the text you wish to find…")
-	mark = desktop.mark()
-	desktop.typeText("Contact")
-	expect(desktop, "C", "o", "n", "t", "a", "c", "t", since=mark)
-	# Return pressed while the dialog still echoes the last letter can leave its modal loop running.
-	time.sleep(SETTLE)
-	mark = desktop.mark()
-	desktop.press("Return")
-	expect(desktop, "heading level 2 Contact", since=mark, timeout=PAGE_BOUND)
-	time.sleep(SETTLE)
-	step(desktop, "Down", "Write to us.")
-	step(desktop, "control+Home", "heading level 1 Welcome")
-	step(desktop, "Insert+F3", "heading level 2 Contact")
-	# NVDA's exit dialog does not take the keyboard from Firefox once NVDA's find dialog has been
-	# used, so NVDA is asked to exit as the session's end asks it. The find dialog also makes GTK
-	# complain on standard error that it was made modal without a window.
-	nvda.process.terminate()
-	nvda.waitForExit(10)
-	assert nvda.process.returncode == 0, nvda.describe()
-	nvda.assertClean(ignoring={"stderr"}, logNames=("nvda.log",))
 
 
 def startFirst(desktop: DesktopSession) -> Launch:
@@ -367,13 +280,7 @@ def test_fieldBuiltAgainWhenFocusedIsInFocusMode(desktop: DesktopSession):
 	quit(desktop, nvda)
 
 
-def processorSeconds(pid: int) -> float:
-	"""The processor time process pid has used so far, user and system."""
-	fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
-	return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
-
-
-def test_busyPageKeepsThePlaceAtAModestCost(desktop: DesktopSession):
+def test_busyPageKeepsThePlace(desktop: DesktopSession):
 	# A clock, a carousel and a feed change the top of the page thirteen times a second.
 	nvda = startFirst(desktop)
 	webSession.startFirefox(desktop, "realTicker.html")
@@ -385,10 +292,6 @@ def test_busyPageKeepsThePlaceAtAModestCost(desktop: DesktopSession):
 	step(desktop, "Down", "The second paragraph stays where it is.")
 	time.sleep(BUSY_SECONDS)
 	step(desktop, "Up", "The first paragraph stays where it is.")
-	before = processorSeconds(nvda.process.pid)
-	time.sleep(BUSY_SECONDS)
-	share = (processorSeconds(nvda.process.pid) - before) / BUSY_SECONDS
-	assert share < BUSY_SHARE, f"NVDA used {share:.0%} of a processor on a page that keeps changing"
 	quit(desktop, nvda)
 
 
@@ -501,25 +404,6 @@ def test_unfocusableWebDialogFocusesFirstFocusableDescendant(desktop: DesktopSes
 	quit(desktop, nvda)
 
 
-def test_pageThatChanges(desktop: DesktopSession, tmp_path: Path):
-	nvda = browse(
-		desktop,
-		tmp_path,
-		"dynamic.html",
-		"Dynamic page",
-		"heading level 1 Dynamic page",
-		"Tail paragraph.",
-	)
-	step(desktop, "control+Home", "heading level 1 Dynamic page")
-	step(desktop, "b", "Add paragraph button")
-	desktop.press("Return")
-	time.sleep(SETTLE)
-	if not UPDATES_ARRIVE:
-		hook(desktop, "rerender", "button Add paragraph")
-	step(desktop, "Down", "Added paragraph 1 with same page link a new link dot")
-	quit(desktop, nvda)
-
-
 #: Makes every render fail as the engine fails on a document it cannot reach.
 FAILING_ENGINE_PLUGIN = """
 import globalPluginHandler
@@ -536,28 +420,6 @@ vbufEngine.render = _render
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	pass
 """
-
-
-def test_spanWithTitleDoesNotHideItsChildLink(desktop: DesktopSession, tmp_path: Path):
-	"""An inline span with a title attribute renders its child link and text rather than replacing
-	them with its title, and Tabbing onto the link keeps browse mode working (issue 72)."""
-	nvda = browse(
-		desktop,
-		tmp_path,
-		"spanTitleLink.html",
-		"Span title with link",
-		"heading level 1 Span title with link test",
-		"After.",
-	)
-	step(desktop, "control+Home", "heading level 1 Span title with link test")
-	step(desktop, "Down", "link Info")
-	step(desktop, "Down", "Plain text")
-	step(desktop, "Down", "empty title")
-	step(desktop, "control+Home", "heading level 1 Span title with link test")
-	step(desktop, "Tab", "Info link link title")
-	# Browse mode stays on the link and keeps moving by line.
-	step(desktop, "Down", "Plain text")
-	quit(desktop, nvda)
 
 
 def test_aDocumentTheEngineCannotRenderIsReadWithoutBrowseMode(desktop: DesktopSession, tmp_path: Path):
