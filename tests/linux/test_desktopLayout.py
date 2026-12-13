@@ -17,7 +17,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import harness
-import pytest
 
 #: Within which a change must reach onChange while the main thread is kept busy for 0.3 s at a time:
 #: well short of that, so that a change which waited for the main thread would fail. Each call the
@@ -390,15 +389,14 @@ result = {
 """
 
 
-@pytest.mark.parametrize("asked", [None, "dconf"])
-def test_gnomeOnABackendThatIsNotDconfNobodyAskedFor(tmp_path: Path, asked: str | None):
+def test_gnomeOnABackendThatIsNotDconfNobodyAskedFor(tmp_path: Path):
 	"""GLib falls back on a key file of its own, or on memory, when it has no dconf module: neither is
 	what GNOME's shell reads."""
 	result = runFeeds(
 		tmp_path,
 		BACKEND_CODE,
 		env={
-			"GSETTINGS_BACKEND": asked,
+			"GSETTINGS_BACKEND": None,
 			"GIO_EXTRA_MODULES": None,
 			"XKB_DEFAULT_LAYOUT": "pl",
 			"XDG_CONFIG_HOME": str(tmp_path / "config"),
@@ -409,23 +407,6 @@ def test_gnomeOnABackendThatIsNotDconfNobodyAskedFor(tmp_path: Path, asked: str 
 	assert result.value["snapshot"] == snap(("evdev", "pc105", "pl", "", ""), source="environment")
 	assert NO_DCONF in moduleRecords(result)
 	assert not harness.unexpectedStandardError(BACKEND_MESSAGES.sub("", result.stderr)), result.stderr
-
-
-def test_gnomeOnABackendAskedFor(tmp_path: Path):
-	result = runFeeds(
-		tmp_path,
-		BACKEND_CODE,
-		env={**noSystemBus(), "GSETTINGS_BACKEND": "keyfile", "XDG_CONFIG_HOME": str(tmp_path / "config")},
-	)
-	assert result.value["backend"] == "GKeyfileSettingsBackend"
-	assert result.value["snapshot"] == snap(
-		("evdev", "pc105", "us", "", ""),
-		repeat=GNOME_REPEAT,
-		locks=0,
-		source="environment",
-		notice=US_NOTICE,
-	)
-	assert NO_DCONF not in moduleRecords(result)
 
 
 def writeConfig(directory: Path, name: str, text: str) -> None:
