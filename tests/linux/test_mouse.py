@@ -12,7 +12,6 @@ import statistics
 import subprocess
 import threading
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import desktopSession
@@ -157,12 +156,6 @@ def startSession(desktop: DesktopSession, tmpPath: Path, layoutName: str, extraC
 
 #: Mouse tracking off, so that only the commands speak.
 NO_TRACKING = "[mouse]\n\tenableMouseTracking = False\n"
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 @pytest.mark.parametrize("layoutName", LAYOUTS)

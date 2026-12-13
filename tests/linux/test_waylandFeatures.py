@@ -11,7 +11,6 @@ nix develop . -c tests/linux/rig env LINDA_RIG_WM=marco python3 -m pytest -q tes
 nix develop . -c tests/linux/wayland-gate SCRATCH -k Features
 """
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import harness
@@ -230,12 +229,6 @@ os.unlink(FAKE_X)
 	)
 	done.assertClean()
 	assert done.value == {"kind": kind, "highlightStarts": False, "xConnections": 0}
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 #: The settings' categories with Visual Highlight's gone.

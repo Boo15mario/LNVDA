@@ -13,6 +13,7 @@ import harness
 import network
 import pytest
 from brlapiSocket import socketDirectory  # noqa: F401
+from desktopSession import DesktopSession
 from pipewireFixture import runningPipewire  # noqa: F401
 from pulseFixture import runningPulse  # noqa: F401
 
@@ -134,6 +135,14 @@ def nestedRig(pytestconfig: pytest.Config) -> None:
 		if pytestconfig.getoption("require_nested_rigs"):
 			pytest.fail(reason, pytrace=False)
 		pytest.skip(reason)
+
+
+@pytest.fixture
+def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
+	"""A desktop of the test's own in the rig, closed with all it started once the test is done. A test
+	file that needs a desktop set up otherwise defines a fixture of this name of its own."""
+	with DesktopSession(tmp_path / "desktop") as session:
+		yield session
 
 
 @pytest.fixture

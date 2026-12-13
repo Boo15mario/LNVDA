@@ -587,12 +587,6 @@ def test_anXSessionAsksForNoTyping(tmp_path: Path):
 # Linda, in the X rig with the session forced, or natively under a compositor.
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 @contextmanager
 def standIn(features: int) -> Iterator[StandIn]:
 	"""The stand-in, putting keys out where the session's programs have them."""

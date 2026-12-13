@@ -8,20 +8,12 @@ LINDA_RIG_WM=marco nix develop . -c tests/linux/rig python3 -m pytest -q tests/l
 
 import subprocess
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
-import pytest
 from atspiSession import CONFIG, STARTUP_TIMEOUT, Reader
 from atspiSession import startApp as _startApp
 from desktopSession import PREFIX_MARK, DesktopSession
 from firstLetterApp import NEW_SEARCH, TITLE, appState
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def _press(desktop: DesktopSession, *keys: str):

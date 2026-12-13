@@ -7,18 +7,11 @@ keyboard capture.
 nix develop . -c tests/linux/rig python3 -m pytest tests/linux/test_atspiObjects.py
 """
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from atspiSession import STARTUP_TIMEOUT, Reader, giveKeyboard, startApp
 from desktopSession import DesktopSession
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def _press(desktop: DesktopSession, *keys: str):

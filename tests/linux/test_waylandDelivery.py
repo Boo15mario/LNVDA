@@ -745,12 +745,6 @@ def test_theWatchsWordAsTheHelperLetsGoIsSetAside(tmp_path: Path):
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def standIn(socketDir: Path) -> Iterator[StandIn]:
 	"""The stand-in for linda-keyd, putting the keys Linda passes on out on the X display."""
 	with StandIn(socketDir / "socket") as keyboard:

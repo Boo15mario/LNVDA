@@ -7,12 +7,10 @@ nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_atspiTerm
 """
 
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 from desktopSession import DesktopSession
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
@@ -28,12 +26,6 @@ CANCEL_BOUND = 0.1
 #: Lines a listing far longer than the screen may have spoken at most.
 FLOOD_BOUND = 40
 PASSWORD = "hunter"
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def startTerminal(desktop: DesktopSession, config: Path, env: dict[str, str] | None = None) -> harness.Launch:

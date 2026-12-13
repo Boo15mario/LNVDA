@@ -11,23 +11,15 @@ synthesizer is given, after symbols are spoken as words, so "Alt+P" is "Alt plus
 
 import os
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import harness
-import pytest
 from desktopSession import DesktopSession, assertExitedCleanly, step
 from ownGuiSession import AT_START, readWindow, startAtFixture, walk
 
 #: Seconds for anything that should have happened by now to show.
 SETTLE = 1.0
 ISSUES_URL = "https://github.com/Mudb0y/linda/issues"
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def fakeOpener(directory: Path) -> tuple[dict[str, str], Path]:

@@ -291,12 +291,6 @@ def curtainConfig(directory: Path, text: str) -> Path:
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def socketDir() -> Iterator[Path]:
 	# The pytest directory's path is too long for a socket's.
 	directory = Path(tempfile.mkdtemp(prefix="keyd", dir="/tmp"))

@@ -9,23 +9,14 @@ The transcript holds what the synthesizer is given after symbols are spoken as w
 """
 
 import subprocess
-from collections.abc import Iterator
-from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 from desktopSession import DesktopSession
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
 STARTUP_BOUND = 60.0
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def startWith(desktop: DesktopSession, fixture: str, title: str, *args: str, expected: tuple[str, ...]):

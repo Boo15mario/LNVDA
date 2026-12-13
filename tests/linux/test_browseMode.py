@@ -90,12 +90,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 """
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 def hooksDirectory(directory: Path) -> Path:
 	"""A test hooks directory with the transcript synth and the hook plugin."""
 	hooks = directory / "browseHooks"

@@ -97,12 +97,6 @@ X_SESSION = {
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def owners() -> Iterator[list[subprocess.Popen]]:
 	started: list[subprocess.Popen] = []
 	yield started

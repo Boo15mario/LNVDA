@@ -8,12 +8,9 @@ nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_clipboard
 import signal
 import subprocess
 import time
-from collections.abc import Iterator
-from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 from desktopSession import XCLIP_BOUND, DesktopSession, readClipboard
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
@@ -25,12 +22,6 @@ HUNG_OWNER_BOUND = 2.0
 GTK = ("gtkFixture", "Fixture window")
 AT_START = ("Fixture window", "Press me button Does nothing Alt plus P")
 POLISH = "Zażółć gęślą jaźń"
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def ownClipboard(text: str) -> subprocess.Popen:

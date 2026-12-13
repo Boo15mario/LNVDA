@@ -160,12 +160,6 @@ class Controlled:
 		return launch
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 #: The X key code of the right Alt key, AltGr on a Polish layout. Its keysym also names a key no
 #: keyboard has, which the X server would look up instead.
 RIGHT_ALT_KEYCODE = 108

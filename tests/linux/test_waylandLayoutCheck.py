@@ -478,12 +478,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def keyboard() -> Iterator[StandIn]:
 	"""The stand-in for linda-keyd, putting the keys Linda passes on out on the X display."""
 	directory = Path(tempfile.mkdtemp(prefix="keyd", dir="/tmp"))

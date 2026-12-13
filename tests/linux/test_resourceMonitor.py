@@ -73,12 +73,6 @@ class NetworkManagerStandIn:
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def networkManager(tmp_path: Path) -> Iterator[NetworkManagerStandIn]:
 	service = NetworkManagerStandIn(tmp_path)
 	yield service

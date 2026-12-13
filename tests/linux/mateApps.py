@@ -1,23 +1,15 @@
-"""MATE's programs on a rig desktop under marco: Linda's session configuration, a desktop for each test,
-folders of files to open, and Pluma started on some of them with the keyboard."""
+"""MATE's programs on a rig desktop under marco: Linda's session configuration, folders of files to
+open, and Pluma started on some of them with the keyboard."""
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 from desktopSession import DesktopSession
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds to wait for a window a program opens.
 WINDOW_TIMEOUT = 30.0
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def makeFolder(path: Path, *files: str) -> Path:

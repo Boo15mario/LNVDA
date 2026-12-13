@@ -1448,12 +1448,6 @@ def test_freezeOfEveryThreadIsNoSilenceOfTheHelpers(tmp_path: Path):
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def keyboard(desktop: DesktopSession) -> Iterator[StandIn]:
 	socketDir = Path(tempfile.mkdtemp(prefix="keyd", dir="/tmp"))
 	try:

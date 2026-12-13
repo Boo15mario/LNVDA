@@ -115,12 +115,6 @@ def enterField(desktop: DesktopSession, nvda: harness.Launch) -> None:
 	assert not [text for text in spoken if "Mozilla Firefox" in text], spoken
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 def test_heldKeysAreReplayedWithoutAnAnswer(desktop: DesktopSession, tmp_path: Path):
 	app = tmp_path / "entry.py"
 	app.write_text(ENTRY_APP)

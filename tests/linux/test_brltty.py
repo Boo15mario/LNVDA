@@ -281,12 +281,6 @@ def brltty(tmp_path: Path, socketDirectory: Path, display: StandInDisplay) -> It
 	daemon.stop()
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 def startNVDA(
 	desktop: DesktopSession,
 	tmp_path: Path,

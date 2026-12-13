@@ -120,12 +120,6 @@ def windowManager(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
 			subprocess.run(["xprop", "-root", "-remove", name], check=False)
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 class Probe:
 	"""The FIFO the probe plugin reads gestures from."""
 

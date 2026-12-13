@@ -107,12 +107,6 @@ def vbufLib(libraries) -> ModuleType:
 	return libraries[1]
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 class Units:
 	"""A render stream of the test's own, in the shape vbufLib takes from the engine."""
 

@@ -133,12 +133,6 @@ def store() -> Iterator[StoreServer]:
 	server.close()
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 def runStarted(tmp_path: Path, body: str, prelude: str = STARTUP) -> harness.ChildResult:
 	return harness.runChild(
 		tmp_path,

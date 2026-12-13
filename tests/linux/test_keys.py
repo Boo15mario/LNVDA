@@ -41,12 +41,6 @@ def transcript(launch: harness.Launch) -> list[dict]:
 	return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 @pytest.mark.parametrize("layoutName", LAYOUTS)
 def test_nvdaChordReachesNVDAAlone(desktop: DesktopSession, tmp_path: Path, layoutName: str):
 	keys = KeySession(desktop, tmp_path, layoutName)

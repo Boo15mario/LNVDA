@@ -56,12 +56,6 @@ class UPower:
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def upower(tmp_path: Path) -> Iterator[UPower]:
 	service = UPower(tmp_path)
 	yield service

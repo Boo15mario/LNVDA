@@ -10,12 +10,10 @@ synthesizer is given, after symbols are spoken as words, so "Alt+P" is "Alt plus
 """
 
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 from desktopSession import DesktopSession
 from ownGuiSession import (
 	AT_START,
@@ -92,12 +90,6 @@ class SynthDriver(TranscriptSynthDriver):
 	def _set_inflection(self, value):
 		self._settings["inflection"] = value
 """
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def downToKeyboard(desktop: DesktopSession) -> None:

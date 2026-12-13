@@ -354,12 +354,6 @@ def sessionName() -> str:
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def socketDir() -> Iterator[Path]:
 	"""Where Linda looks for linda-keyd and finds none: a socket's path may be no longer than 107 bytes,
 	and pytest's folders can be longer."""

@@ -14,12 +14,10 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 from desktopSession import DesktopSession
 from mateApps import SESSION_CONFIG, WINDOW_TIMEOUT, makeFolder, startPluma
 
@@ -31,12 +29,6 @@ SWITCHER_BOUND = 0.3
 #: Seconds after which a letter starts a new first-letter search rather than adding to the prefix:
 #: NVDAObjects.AtSpi.typeAhead.TIMEOUT, and a little more.
 NEW_SEARCH = 1.2
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:

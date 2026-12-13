@@ -13,7 +13,6 @@ wrapper's installation, with lib/libatk-wrapper.so and share/java/java-atk-wrapp
 
 import os
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import desktopSession
@@ -34,12 +33,6 @@ JAVA_START_BOUND = 60.0
 QUIET = 0.8
 
 pytestmark = pytest.mark.needsVariable("LINDA_JAVA_ATK_WRAPPER")
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def _start(desktop: DesktopSession, fixture: Path, title: str, *args: str, focus: str) -> None:

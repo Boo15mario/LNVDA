@@ -7,12 +7,10 @@ LINDA_RIG_WM=marco nix develop . -c tests/linux/rig python3 -m pytest -q tests/l
 import subprocess
 import textwrap
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 import webSession
 from desktopSession import PREFIX_MARK, DesktopSession
 
@@ -32,12 +30,6 @@ FIRST = "First window"
 SECOND = "Second window"
 ALPHA = "Alpha button Alt plus A"
 GAMMA = "Gamma check box not checked Alt plus G"
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def startNVDA(desktop: DesktopSession) -> harness.Launch:

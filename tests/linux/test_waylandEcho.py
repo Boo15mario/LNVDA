@@ -114,12 +114,6 @@ PROBE_PLUGIN = textwrap.dedent(
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def keyboard() -> Iterator[StandIn]:
 	"""The stand-in, putting keys out on the compositor's keyboard."""
 	directory = Path(tempfile.mkdtemp(prefix="keyd", dir="/tmp"))

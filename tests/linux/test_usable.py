@@ -11,12 +11,9 @@ synthesizer is given, after symbols are spoken as words, so "Alt+P" is "Alt plus
 
 import re
 import time
-from collections.abc import Iterator
-from pathlib import Path
 
 import desktopSession
 import harness
-import pytest
 from desktopSession import DesktopSession
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
@@ -33,12 +30,6 @@ SETTLE = 0.5
 
 GTK = ("gtkFixture", "Fixture window")
 QT = ("qtFixture", "Qt fixture window")
-
-
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
 
 
 def startSession(desktop: DesktopSession, *apps: tuple[str, str]) -> harness.Launch:

@@ -99,12 +99,6 @@ Gtk.main()
 Rect = tuple[int, int, int, int]
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 @pytest.fixture(params=["composited", "plain"])
 def anyDesktop(request, tmp_path: Path) -> Iterator[DesktopSession]:
 	"""A desktop under marco compositing, as MATE has it by default, and one under marco without."""

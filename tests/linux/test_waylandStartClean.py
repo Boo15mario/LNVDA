@@ -43,12 +43,6 @@ HINT = "If typing stops reaching programs, hold Backspace, Escape and Enter toge
 
 
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
-@pytest.fixture
 def socketDir() -> Iterator[Path]:
 	"""Where the stand-in listens: a socket's path may be no longer than 107 bytes, and pytest's
 	folders can be longer."""

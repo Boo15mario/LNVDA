@@ -181,12 +181,6 @@ class AddonSession:
 		self.probe.stop()
 
 
-@pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
-	with DesktopSession(tmp_path / "desktop") as session:
-		yield session
-
-
 @pytest.fixture(params=("x11", "kernel"))
 def addon(request: pytest.FixtureRequest, desktop: DesktopSession, tmp_path: Path) -> Iterator[AddonSession]:
 	"""The session on the X route, typed on the rig's own keyboard, or on the kernel route, typed on the
