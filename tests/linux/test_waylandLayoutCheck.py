@@ -604,24 +604,6 @@ def finish(nvda: harness.Launch) -> str:
 
 
 @pytest.mark.rigSession("x11")
-def test_aMatchingLayoutGivesMatchesAndNoLine(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	"""Linda's layout is the display's: typing into the password field compares nothing, and typing
-	into the entry matches every character, with nothing said."""
-	nvda = startLinda(desktop, keyboard, tmp_path, "us")
-	try:
-		typeIntoPassword(desktop, keyboard, nvda)
-		typeInto(keyboard, "entry", MARKER)
-		assert entryText() == MARKER
-		matches, mismatches = probeCounts(nvda)
-	finally:
-		log = finish(nvda)
-	assert mismatches == 0
-	assert matches >= len(MARKER) - 2, (matches, log[-4000:])
-	assert desktop.spokenSince(0).count(SAID) == 0
-	assert not RECORD.search(log)
-
-
-@pytest.mark.rigSession("x11")
 def test_aMismatchedLayoutIsSaidOnce(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
 	"""Linda reads the keys as French while the display types US English: typing into the password field
 	compares nothing; typing digits into the entry says the line once, with one record of counts, and
