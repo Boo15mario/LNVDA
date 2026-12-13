@@ -95,6 +95,14 @@
             wxpython_4_3
             xkbcommon
           ];
+          # The dev shells on the newer CPythons distributions ship, which Linda's tests are run on as well
+          # as on 3.13: their interpreter comes first on PATH. Each's Meson build is configured with it,
+          # in a build directory of its own. MathCAT 0.7.2's PyO3 stops at 3.13, so they have none.
+          devShellOn =
+            base: packages:
+            self.devShells.${system}.default.overrideAttrs (old: {
+              nativeBuildInputs = [ ((pythonWith base).withPackages packages) ] ++ old.nativeBuildInputs;
+            });
           mathcat = pkgs.callPackage ./nix/mathcat.nix { python = pythonInterpreter; };
           python = pythonInterpreter.withPackages (ps: pythonPackages ps ++ [ mathcat ]);
 
@@ -488,14 +496,12 @@
             '';
           });
 
-          # The dev shell on the newer CPython distributions ship, which Linda's tests are run on as well
-          # as on 3.13: its interpreter comes first on PATH. Its Meson build is configured with it, in a
-          # build directory of its own. MathCAT 0.7.2's PyO3 stops at 3.13, so it has none.
-          devShells.python314 = self.devShells.${system}.default.overrideAttrs (old: {
-            nativeBuildInputs = [
-              ((pythonWith pkgs.python314).withPackages pythonPackages)
-            ] ++ old.nativeBuildInputs;
-          });
+          devShells.python314 = devShellOn pkgs.python314 pythonPackages;
+          # Fedora Rawhide's CPython. Next to nothing of its package set is in the binary cache yet, so
+          # entering it the first time builds the packages from source. PyQt6 6.11 does not compile on
+          # 3.15, which removed the PyWeakref_GetObject it calls, so the tests of the Qt fixture and of
+          # the Wayland clients written with it cannot run in this one.
+          devShells.python315 = devShellOn pkgs.python315 (ps: lib.remove ps.pyqt6 (pythonPackages ps));
         };
 
       allSystems = forAllSystems perSystem;
