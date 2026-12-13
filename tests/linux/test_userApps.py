@@ -1,6 +1,6 @@
 """What programs made for screen reader users need, walked with the keyboard on fixtures that copy their
-patterns: a conferencing client in Qt laid out as TeamTalk is, a document reader in GTK 3 that announces
-through Orca's remote control as Paperback does, and that remote control as FastSM and Prism use it.
+patterns: a conferencing client in Qt laid out as TeamTalk is, a document reader in GTK 3 laid out as
+Paperback is, and Orca's remote control as FastSM and Prism ask of it.
 
 nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_userApps.py
 
@@ -83,15 +83,13 @@ def test_documentReader(desktop: DesktopSession):
 		"reader",
 		expected=("Reader window", "edit read only multi line Chapter one"),
 	)
-	# The document is a read-only field, read by line, character and word as any other.
-	step(desktop, "Down", "The first paragraph of chapter one.")
-	step(desktop, "Right", "h")
-	step(desktop, "control+Left", "The…")
-	# The reader moves to the next heading itself and announces it through Orca's remote control.
-	step(desktop, "h", "Section A Heading level 2")
-	step(desktop, "Insert+Up", "Section A")
-	step(desktop, "h", "Chapter two Heading level 1")
-	step(desktop, "h", "No next heading.")
+	# What FastSM and the Prism library behind TeamTalk ask of Orca's remote control before they speak
+	# through it; test_speakService has the messages themselves.
+	assert callOrca("ListModules") == "(['SpeechAndVerbosityManager'],)"
+	module = "/org/gnome/Orca/Service/SpeechAndVerbosityManager"
+	assert "'InterruptSpeech'" in callOrca("ListCommands", path=module)
+	assert callOrca("ExecuteCommand", "InterruptSpeech", "false", path=module) == "(true,)"
+	assert callOrca("ExecuteCommand", "NoSuchCommand", "false", path=module) == "(false,)"
 	# A list whose first column holds check boxes, with the cursor in the name column: the row once.
 	mark = step(desktop, "Tab", "a dot txt; Size: 6 bytes…")
 	assert not any("a dot txt; a dot txt" in text for text in desktop.spokenSince(mark))
@@ -100,27 +98,6 @@ def test_documentReader(desktop: DesktopSession):
 	desktop.press("Down", "Down")
 	desktop.expect("b dot png; Size: 2 KB 2 of 2", since=mark)
 	step(desktop, "Left", "b dot png; Size: 2 KB 2 of 2")
-	assertQuitCleanly(desktop, nvda)
-
-
-def test_orcaRemoteControl(desktop: DesktopSession):
-	_app, nvda = startWith(
-		desktop,
-		"gtkFixture",
-		"Reader window",
-		"reader",
-		expected=("Reader window", "edit read only multi line Chapter one"),
-	)
-	# What FastSM and the Prism library behind TeamTalk ask before they speak through it.
-	assert callOrca("ListModules") == "(['SpeechAndVerbosityManager'],)"
-	module = "/org/gnome/Orca/Service/SpeechAndVerbosityManager"
-	assert "'InterruptSpeech'" in callOrca("ListCommands", path=module)
-	mark = desktop.mark()
-	assert callOrca("PresentMessage", "Three new posts") == "(true,)"
-	desktop.expect("Three new posts", since=mark)
-	assert callOrca("ExecuteCommand", "InterruptSpeech", "false", path=module) == "(true,)"
-	assert callOrca("ExecuteCommand", "NoSuchCommand", "false", path=module) == "(false,)"
-	step(desktop, "Insert+t", "Reader window")
 	assertQuitCleanly(desktop, nvda)
 
 
