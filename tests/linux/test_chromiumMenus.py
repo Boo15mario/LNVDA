@@ -15,8 +15,7 @@ import chromiumSession
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_chromium import Session
-from webSteps import SETTLE, STARTUP_BOUND, TIMED_SPEECH, step, stopReading
+from webSteps import SETTLE, STARTUP_BOUND, TIMED_SPEECH, Session, step, stopReading
 
 
 @pytest.fixture(scope="module")
