@@ -12,29 +12,16 @@ from pathlib import Path
 import harness
 import pytest
 from keydStandIn import code
+from waylandSession import HINT, LOST, OWNER_CHILD, OWNER_SESSION, runRouteChild
 
 pytestmark = pytest.mark.rigSession("x11")
 
-#: The owner's own session, results/owner-session.txt of the Wayland work: the variables it has, and
-#: those it does not.
-OWNER_SESSION = {
-	"XDG_SESSION_TYPE": "x11",
-	"XDG_CURRENT_DESKTOP": "MATE",
-	"DISPLAY": ":0",
-	"WAYLAND_DISPLAY": None,
-	"LINDA_SESSION_TYPE": None,
-	"GAMESCOPE_WAYLAND_DISPLAY": None,
-}
-#: A Wayland session as Linda is told of it here, on a desktop with no feed of its own.
-WAYLAND = {"LINDA_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": None, "XKB_DEFAULT_LAYOUT": "pl"}
 
 NO_HELPER = (
 	"NVDA cannot take keys in this Wayland session until linda-keyd runs. It reads the screen "
 	"meanwhile. The readme says how to install linda-keyd."
 )
 HAS_KEYBOARD = "NVDA has the keyboard"
-HINT = "If typing stops reaching programs, hold Backspace, Escape and Enter together."
-LOST = "NVDA has lost the keyboard and takes it again as soon as linda-keyd lets it."
 KEEPS_STOPPING = "linda-keyd keeps stopping. NVDA has no keys until it runs again."
 EMERGENCY = (
 	"NVDA has let go of the keyboard and has no keys now. "
@@ -58,203 +45,12 @@ NO_KEYBOARD = (
 	"NVDA has no keys in this Wayland session, as linda-keyd leaves alone a keyboard that is also a "
 	"pointing device. NVDA still reads the screen."
 )
-NO_SENDER = "NVDA cannot type into programs here."
 US_NOTICE = "NVDA cannot find this desktop's keyboard layout, so it reads keys as US English."
 #: GOODBYE's and DEVICE's numbers, as protocol.rs gives them.
 GOODBYE_NOT_IN_FRONT, GOODBYE_NOT_AUTHORIZED, GOODBYE_BUSY, GOODBYE_REPLACED = 2, 3, 4, 9
 DEVICE_BUSY, DEVICE_IGNORED = 3, 5
 
-#: The route in a child, built by createSource, its NVDA keeping every captured press and recording each
-#: event. The keys package may not open the X display: Display raises when called from it, and records
-#: the call; so does building an X source. The stand-in is the child's own, on a NullSink in the pl
-#: layout, unless STAND_IN is None.
-ROUTE_CHILD = r"""
-import logging, os, sys, tempfile, threading, time
-sys.path.insert(0, str(harness.HERE))
-import Xlib.display
-
-_display = Xlib.display.Display
-opened = []
-
-
-def guarded(*args, **kwargs):
-	caller = sys._getframe(1).f_globals.get("__name__", "")
-	if caller.startswith("linuxPlatform.keys"):
-		opened.append(caller)
-		raise OSError("the keys package is not to open the X display")
-	return _display(*args, **kwargs)
-
-
-Xlib.display.Display = guarded
-from keydStandIn import NullSink, StandIn, code
-from logHandler import log
-from linuxPlatform import displayServer, testHooks
-import linuxPlatform.keys as keys
-from linuxPlatform.keys import x11
-
-built = []
-_x11Init = x11.X11KeySource.__init__
-
-
-def recordX(self, *args, **kwargs):
-	built.append(True)
-	_x11Init(self, *args, **kwargs)
-
-
-x11.X11KeySource.__init__ = recordX
-
-
-class Lines(logging.Handler):
-	def __init__(self):
-		super().__init__(logging.DEBUG)
-		self.lines = []
-
-	def emit(self, record):
-		self.lines.append(record.getMessage())
-
-
-logged = Lines()
-log.addHandler(logged)
-log.setLevel(logging.DEBUG)
-socketDir = tempfile.mkdtemp(prefix="keyd", dir="/tmp")
-path = socketDir + "/socket"
-sink = NullSink(layout="pl")
-keyboard = None
-
-
-def standIn(**kwargs):
-	global keyboard
-	keyboard = StandIn(path, sink=sink, **{**(STAND_IN or {}), **kwargs}).start()
-	return keyboard
-
-
-if STAND_IN is not None:
-	standIn()
-delivered = []
-said = []
-keep = lambda event: True
-
-
-def deliver(event):
-	delivered.append(
-		{
-			"vk": event.vkCode,
-			"up": event.isUp,
-			"repeat": event.repeat,
-			"captured": event.captured,
-			"nvda": event.nvdaKeyGrab,
-			"reached": event.reachedApplication,
-			"text": event.text,
-			"t": time.monotonic(),
-		}
-	)
-	if event.isUp or not event.captured:
-		return True
-	return not keep(event)
-
-
-testHooks.keydSocketPath = lambda: path
-
-
-def startRoute(route="auto", waitForKernel=True, consumed=x11.EXTENDED_INSERT | x11.CAPS_LOCK):
-	source = keys.createSource(route, said.append)
-	source.start(deliver, lambda: "off")
-	source.setConsumed(consumed, True)
-	if waitForKernel:
-		wait(lambda: source.isKernel, 10, "the route did not take the helper's keys")
-	time.sleep(0.2)
-	return source
-
-
-def wait(condition, timeout, what):
-	deadline = time.monotonic() + timeout
-	while not condition():
-		assert time.monotonic() < deadline, what
-		time.sleep(0.01)
-
-
-def downs(vk=None):
-	return [e for e in delivered if not e["up"] and not e["repeat"] and (vk is None or e["vk"] == vk)]
-
-
-def admissions():
-	return [e[1] for e in keyboard.events if e[1] in ("admitted", "refused")]
-"""
-
-
-def runRouteChild(
-	tmp_path: Path,
-	code: str,
-	*,
-	standIn: dict | None = None,
-	env: dict | None = None,
-	timeout: float = 120,
-) -> dict:
-	done = harness.runChild(
-		tmp_path,
-		f"STAND_IN = {standIn!r}\n" + ROUTE_CHILD + code,
-		env={**WAYLAND, **(env or {})},
-		timeout=timeout,
-	)
-	assert done.error is None, f"{done.error}\n{done.stderr[-6000:]}"
-	return done.value
-
-
 # An X session.
-
-OWNER_CHILD = r"""
-import os, sys
-from logHandler import log
-import logging
-import NVDAHelper  # noqa: F401
-import inputCore
-from linuxPlatform import displayServer
-from linuxPlatform.atspi import typedChars
-import linuxPlatform.keys as keys
-from linuxPlatform.keys import route
-
-#: The modules of the Wayland session alone, none of which the owner's session imports.
-WAYLAND_MODULES = (
-	"waylandRoute",
-	"waylandEnvironment",
-	"atspiCapture",
-	"desktopLayout",
-	"deliveryWatch",
-	"swayLayout",
-	"waylandKeymap",
-)
-lines = []
-handler = logging.Handler(logging.DEBUG)
-handler.emit = lambda record: lines.append(record.getMessage())
-log.addHandler(handler)
-log.setLevel(logging.DEBUG)
-built = keys.createSource("auto", lambda message: None)
-reason = displayServer.reason()
-# Started on the rig's own display, which the owner's ":0" is not; the rest of their environment stays.
-displayServer._decision.cache_clear()
-os.environ["DISPLAY"] = RIG_DISPLAY
-started = keys.createSource("auto", lambda message: None)
-started.start(lambda event: True)
-time.sleep(0.5)
-started.stop()
-result = {
-	"type": f"{type(built).__module__}.{type(built).__qualname__}",
-	"startedType": f"{type(started).__module__}.{type(started).__qualname__}",
-	"reason": reason,
-	"lines": [line for line in lines if line.startswith("Keys ")],
-	"watch": hasattr(started, "_watch"),
-	"modules": sorted(
-		name
-		for name in sys.modules
-		if name.rsplit(".", 1)[-1] in WAYLAND_MODULES or name.split(".")[0] == "pywayland"
-	),
-	"layoutCheck": typedChars._layoutCheck is None,
-	"layoutMatches": typedChars.layoutMatches(),
-	"keyHandlers": sorted(
-		getattr(handler, "__qualname__", repr(handler)) for handler in inputCore.decide_handleRawKey.handlers
-	),
-}
-"""
 
 
 def test_ownerSessionGetsTodaysRoute(tmp_path: Path):
@@ -827,7 +623,3 @@ def test_theRouteAsksForEveryFeature(tmp_path: Path):
 		tmp_path, FEATURES_CHILD, standIn={"features": typing | wait | latePass | virtualSeen}
 	)
 	assert value["granted"] == typing | wait | latePass | virtualSeen
-
-
-def lindaSays(text: str) -> str:
-	return text.replace("NVDA", "Linda")

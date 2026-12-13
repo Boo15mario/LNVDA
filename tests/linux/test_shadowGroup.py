@@ -32,9 +32,15 @@ from keydStandIn import StandIn
 from test_deletedCharacter import findField
 from test_desktopLayout import noSystemBus, standIn
 from test_keys import STARTUP_TIMEOUT, configText
-from test_waylandKeys import HINT, SESSION_CONFIG, lindaSays
-from test_waylandMenu import KeyProbe
-from test_waylandRoute import OWNER_CHILD, OWNER_SESSION, runRouteChild
+from waylandSession import (
+	HINT,
+	OWNER_CHILD,
+	OWNER_SESSION,
+	SESSION_CONFIG,
+	KeyProbe,
+	lindaSays,
+	runRouteChild,
+)
 
 DEBUG = 10
 #: The option every test switches groups with, which must never be logged.

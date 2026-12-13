@@ -33,8 +33,7 @@ from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import FEATURE_LATE_PASS, FEATURE_TYPING, FEATURE_WAIT, StandIn, code
 from remotePeer import RemotePeer
 from test_remoteAccess import CHANNEL, PORT, remoteConfig
-from test_waylandMenu import KEY_PROBE, Lines
-from test_waylandRoute import NO_SENDER, runRouteChild
+from waylandSession import KEY_PROBE, NO_SENDER, Lines, runRouteChild
 
 forcedSession = pytest.mark.rigSession("x11")
 everySession = pytest.mark.rigSession("x11", "wayland")

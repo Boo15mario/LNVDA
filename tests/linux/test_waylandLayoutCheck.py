@@ -27,6 +27,7 @@ from desktopSession import DesktopSession
 from keydStandIn import StandIn
 from test_deletedCharacter import findField
 from test_keys import STARTUP_TIMEOUT, configText
+from waylandSession import WINDOW_TITLE, typeInto
 
 #: The line as the source has it, and as Linda says it.
 LINE = "NVDA's idea of the keyboard layout differs from the desktop's"
@@ -40,7 +41,6 @@ RECORD = re.compile(
 MARKER = "7340918265"
 #: What Linda's French layout says MARKER's keys type.
 MARKER_IN_FRENCH = "è'\"àç&_(-é"
-WINDOW_TITLE = "TextFixture"
 #: Seconds for the application to insert what was typed and NVDA to compare it.
 SETTLE = 1.5
 
@@ -502,14 +502,6 @@ def probeCounts(nvda: harness.Launch) -> tuple[int, int]:
 
 def entryText() -> str:
 	return desktopSession._atspi().Text.get_text(findField(WINDOW_TITLE, "entry"), 0, -1)
-
-
-def typeInto(keyboard: StandIn, name: str, text: str) -> None:
-	field = findField(WINDOW_TITLE, name)
-	assert desktopSession._atspi().Component.grab_focus(field)
-	time.sleep(0.5)
-	keyboard.type(text)
-	time.sleep(SETTLE)
 
 
 def typeIntoPassword(desktop: DesktopSession, keyboard: StandIn, nvda: harness.Launch) -> None:

@@ -11,48 +11,34 @@ of them:
 	LINDA_RIG_COMPOSITOR=sway nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_waylandKeys.py
 """
 
-import contextlib
 import os
-import shutil
-import tempfile
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
 
 import desktopSession
 import harness
-import keydStandIn
 import pytest
-from desktopSession import PREFIX_MARK, DesktopSession
-from keydStandIn import StandIn
-from test_waylandMenu import KeyProbe, _holdInOrder
+from desktopSession import PREFIX_MARK
+from waylandSession import (
+	HINT,
+	SETTLE,
+	STARTUP_BOUND,
+	STEP_BOUND,
+	WaylandLinda,
+	lindaSays,
+	socketDir,  # noqa: F401
+	waylandLinda,
+)
 
 pytestmark = pytest.mark.rigSession("wayland")
 
-SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
-#: Seconds from starting Linda to its first words; a start under the rig takes about five.
-STARTUP_BOUND = 60.0
-#: Seconds Linda has to say what a key asked for.
-STEP_BOUND = 5.0
-#: Seconds to wait for anything more after what a key was expected to do.
-SETTLE = 0.5
 #: Seconds between two presses of the Linda key that make a double press, and more than NVDA's
 #: multiple press timeout, so that the next press is a first one again.
 DOUBLE_GAP = 0.15
 APART = 0.7
-#: Typed into a program in every test, and never to be found in Linda's log.
-MARKER = "kqzmxjwv"
-#: What the kernel source's route logs once the helper holds the keyboard for it.
-KERNEL_ROUTE = "Keys come from the kernel through linda-keyd: linda-keyd admitted NVDA and holds the keyboard"
-#: The rescue hint, said at the first capture of a run.
-HINT = "If typing stops reaching programs, hold Backspace, Escape and Enter together."
 #: Of NVDA's menu window: its title, its tree, and its first item, as the tree speaks them.
 MENU = ("Linda dialog", "tree view", "Preferences collapsed 1 of 9")
-
-
-def lindaSays(text: str) -> str:
-	return text.replace("NVDA", "Linda")
 
 
 def processTree(root: int) -> set[int]:
@@ -104,156 +90,8 @@ def xwaylandProcesses() -> list[int]:
 	return found
 
 
-def assertKernelRouteAlone(log: str) -> None:
-	"""Linda's log names the kernel route and nothing of an X display."""
-	assert KERNEL_ROUTE in log, log[-6000:]
-	named = [line for line in log.splitlines() if "X display" in line]
-	assert not named, named
-
-
-@dataclass
-class WaylandLinda:
-	"""The rig's compositor with the key probe, a stand-in for linda-keyd on the session's keyboard, and
-	Linda once started."""
-
-	desktop: DesktopSession
-	keyboard: StandIn
-	sink: object
-	probe: KeyProbe | None
-	directory: Path
-	nvda: harness.Launch | None = None
-
-	def start(
-		self,
-		config: Path = SESSION_CONFIG,
-		*,
-		plugins: dict[str, str] | None = None,
-		env: dict[str, str | None] | None = None,
-	) -> harness.Launch:
-		"""Start Linda with the stand-in as its helper and the transcript synth, and wait for its words of
-		the probe and the hint that it has the keyboard."""
-		hooks = self.directory / f"hooks{len(self.desktop._launches)}"
-		(hooks / "globalPlugins").mkdir(parents=True)
-		(hooks / "synthDrivers").symlink_to(harness.HERE / "synthDrivers")
-		for name, text in (plugins or {}).items():
-			(hooks / "globalPlugins" / f"{name}.py").write_text(text, encoding="utf-8")
-		self.nvda = self.desktop.startNVDA(
-			config,
-			env={
-				"LINDA_TEST_HOOKS_DIR": str(hooks),
-				"LINDA_TEST_KEYD_SOCKET": self.keyboard.path,
-				# Read by the desktop's layout feed only where no compositor's own feed answers: rig Mutter
-				# has no system bus for localed, and sway's feed reads sway.
-				"XKB_DEFAULT_LAYOUT": "pl",
-				**(env or {}),
-			},
-		)
-		self.desktop.expect(lindaSays(HINT), since=0, timeout=STARTUP_BOUND)
-		self.keyboard.waitFor(lambda: self.keyboard.capturing, STEP_BOUND)
-		return self.nvda
-
-	def step(self, chord: str, *expected: str, timeout: float = STEP_BOUND) -> int:
-		mark = self.desktop.mark()
-		self.desktop.press(chord)
-		self.desktop.expect(*expected, since=mark, timeout=timeout)
-		time.sleep(SETTLE)
-		return mark
-
-	def stepHolding(self, chord: str, *fragments: str, timeout: float = STEP_BOUND) -> None:
-		"""step, for words that are each somewhere in a record, as a tree item says its level beside its
-		name."""
-		mark = self.desktop.mark()
-		self.desktop.press(chord)
-		deadline = time.monotonic() + timeout
-		while not _holdInOrder(fragments, self.desktop.spokenSince(mark)):
-			assert time.monotonic() < deadline, (
-				f"Linda did not say {list(fragments)} in order; it spoke {self.desktop.spokenSince(mark)}"
-			)
-			time.sleep(0.05)
-		time.sleep(SETTLE)
-
-	def passedMark(self) -> int:
-		return len(self.sink.passed())
-
-	def pressesPassed(self, since: int) -> list[int]:
-		"""The evdev codes of the presses Linda passed on to the session since passedMark gave since."""
-		return [evdev for evdev, down in self.sink.passed()[since:] if down]
-
-	def answers(self, evdev: int, since: float) -> list[dict]:
-		"""What became of each press of evdev the stand-in told Linda of after since: the verdicts Linda
-		gave, whether its bound ran out first, and how long a WAIT held it."""
-		keyboard = self.keyboard
-		events = list(keyboard.events)
-		return [
-			{
-				"seq": seq,
-				"t": round(event[0] - since, 3),
-				"given": keyboard.given.get(seq),
-				"expired": any(e[1] == "expired" and e[2] == seq for e in events),
-				"waited": [round(held, 3) for waited, held in keyboard.waits if waited == seq],
-			}
-			for event in events
-			if event[1] == "key" and event[3] == evdev and event[4] == 1 and event[0] >= since
-			for seq in (event[2],)
-		]
-
-	def probeLines(self) -> int:
-		return len(self.probe.lines)
-
-	def given(self, since: int) -> list[str]:
-		"""The keys the probe was given since, by its own lines."""
-		return [line for line in self.probe.lines[since:] if line.startswith(("pressed ", "released "))]
-
-	def typeMarker(self) -> None:
-		"""Type the marker into the probe through Linda and wait until the probe holds it."""
-		since = self.probeLines()
-		self.desktop.typeText(MARKER)
-		self.probe.waitFor(lambda line: line.startswith("text ") and line.endswith(MARKER), STEP_BOUND, since)
-
-	def quit(self) -> None:
-		"""Stop Linda as the session's close would, and hold it to a clean exit and log, with the kernel
-		route alone in it and nothing typed."""
-		nvda = self.nvda
-		assert nvda is not None
-		nvda.process.terminate()
-		nvda.waitForExit(20)
-		nvda.assertClean(logNames=("nvda.log",))
-		log = nvda.text("nvda.log")
-		assertKernelRouteAlone(log)
-		harness.assertMarkerAbsent(MARKER, {"nvda.log": log})
-
-
 @pytest.fixture
-def socketDir() -> Iterator[Path]:
-	# Under the rig's own /tmp: a path under pytest's directory is too long for a socket.
-	directory = Path(tempfile.mkdtemp(prefix="keyd", dir="/tmp"))
-	try:
-		yield directory
-	finally:
-		shutil.rmtree(directory, ignore_errors=True)
-
-
-@contextlib.contextmanager
-def waylandLinda(directory: Path, socketDir: Path, *, probe: bool = True) -> Iterator[WaylandLinda]:
-	"""The stand-in, the desktop session pressing keys on it, and the key probe unless probe is False;
-	Linda is started by the test."""
-	harness.requireRig()
-	sink = keydStandIn.compositorSink()
-	with (
-		StandIn(socketDir / "socket", sink=sink) as keyboard,
-		DesktopSession(directory / "desktop", standIn=keyboard) as desktop,
-	):
-		keyProbe = KeyProbe(directory) if probe else None
-		try:
-			yield WaylandLinda(desktop, keyboard, sink, keyProbe, directory)
-		finally:
-			desktop.close()
-			if keyProbe is not None:
-				keyProbe.stop()
-
-
-@pytest.fixture
-def linda(tmp_path: Path, socketDir: Path) -> Iterator[WaylandLinda]:
+def linda(tmp_path: Path, socketDir: Path) -> Iterator[WaylandLinda]:  # noqa: F811
 	with waylandLinda(tmp_path, socketDir) as session:
 		yield session
 

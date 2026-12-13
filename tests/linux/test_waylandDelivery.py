@@ -24,12 +24,11 @@ from pathlib import Path
 
 import harness
 import pytest
-import test_waylandKeys as waylandKeys
+import waylandSession
 from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import StandIn
 from test_keys import STARTUP_TIMEOUT, configText
-from test_waylandLayoutCheck import WINDOW_TITLE, typeInto
-from test_waylandRoute import HINT, LOST, runRouteChild
+from waylandSession import HINT, LOST, WINDOW_TITLE, lindaSays, runRouteChild, typeInto
 
 ABSENT = (
 	"Keys NVDA passes on do not reach the desktop, so NVDA has let go of the keyboard. "
@@ -42,15 +41,11 @@ KERNEL_ROUTE = "Keys come from the kernel through linda-keyd: linda-keyd admitte
 NOT_HINTED = "The rescue hint is not said: keys passed on have reached this desktop before"
 
 
-def lindaSays(text: str) -> str:
-	return text.replace("NVDA", "Linda")
-
-
 def today() -> str:
 	return time.strftime("%Y-%m-%d")
 
 
-#: After test_waylandRoute's ROUTE_CHILD: a sink whose lights a test can freeze, as a desktop that no
+#: After waylandSession's ROUTE_CHILD: a sink whose lights a test can freeze, as a desktop that no
 #: longer reads the virtual keyboard would leave them, and the count of typed characters matched in the
 #: test's hands.
 DELIVERY_CHILD = r"""
@@ -831,13 +826,13 @@ def test_lindaRemembersATypedProof(desktop: DesktopSession, standIn: StandIn, tm
 # Under the rig's compositors.
 
 
-def startOn(linda: "waylandKeys.WaylandLinda", env: dict[str, str]) -> harness.Launch:
+def startOn(linda: "waylandSession.WaylandLinda", env: dict[str, str]) -> harness.Launch:
 	"""Start Linda on the stand-in as WaylandLinda.start does, without waiting for the hint."""
 	hooks = linda.directory / f"hooks{len(linda.desktop._launches)}"
 	(hooks / "globalPlugins").mkdir(parents=True)
 	(hooks / "synthDrivers").symlink_to(harness.HERE / "synthDrivers")
 	nvda = linda.desktop.startNVDA(
-		waylandKeys.SESSION_CONFIG,
+		waylandSession.SESSION_CONFIG,
 		env={
 			"LINDA_TEST_HOOKS_DIR": str(hooks),
 			"LINDA_TEST_KEYD_SOCKET": linda.keyboard.path,
@@ -846,8 +841,8 @@ def startOn(linda: "waylandKeys.WaylandLinda", env: dict[str, str]) -> harness.L
 		},
 	)
 	linda.nvda = nvda
-	linda.desktop.expect("Key probe" + PREFIX_MARK, since=0, timeout=waylandKeys.STARTUP_BOUND)
-	nvda.waitForLog(KERNEL_ROUTE, waylandKeys.STEP_BOUND)
+	linda.desktop.expect("Key probe" + PREFIX_MARK, since=0, timeout=waylandSession.STARTUP_BOUND)
+	nvda.waitForLog(KERNEL_ROUTE, waylandSession.STEP_BOUND)
 	return nvda
 
 
@@ -858,9 +853,9 @@ def test_aTypedCharacterProvesDeliveryUnderTheCompositor(tmp_path: Path, socketD
 	record = tmp_path / "keyDelivery"
 	name = "sway" if harness.rigSession() == "sway" else "river"
 	env = {"LINDA_TEST_DELIVERY_RECORD": str(record), "XDG_CURRENT_DESKTOP": "river"}
-	with waylandKeys.waylandLinda(tmp_path, socketDir) as linda:
+	with waylandSession.waylandLinda(tmp_path, socketDir) as linda:
 		nvda = startOn(linda, env)
-		linda.desktop.expect(lindaSays(HINT), since=0, timeout=waylandKeys.STEP_BOUND)
+		linda.desktop.expect(lindaSays(HINT), since=0, timeout=waylandSession.STEP_BOUND)
 		linda.typeMarker()
 		deadline = time.monotonic() + 5
 		while not record.exists():

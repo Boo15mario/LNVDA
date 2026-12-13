@@ -27,8 +27,7 @@ from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import StandIn, virtualKeyboardName
 from test_kernelKeys import runKernelChild
 from test_keys import STARTUP_TIMEOUT, Keyboard, configText
-from test_waylandKeys import waylandLinda
-from test_waylandMenu import KeyProbe
+from waylandSession import KeyProbe, waylandLinda
 
 #: Seconds NVDA has to say what a key asked for, and the probe to report a key.
 STEP_TIMEOUT = 5.0

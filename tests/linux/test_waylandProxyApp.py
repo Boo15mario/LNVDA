@@ -20,8 +20,16 @@ import keysPage as browseKeys
 import pytest
 import webSession
 from test_sandboxedBrowser import sandboxed
-from test_waylandBrowse import USABLE_WALK, lettersKept, processNamed, sessionName, waitForTheWholePage
-from test_waylandKeys import WaylandLinda, socketDir, waylandLinda  # noqa: F401
+from waylandSession import (
+	USABLE_WALK,
+	WaylandLinda,
+	lettersKept,
+	processNamed,
+	sessionName,
+	socketDir,  # noqa: F401
+	waitForTheWholePage,
+	waylandLinda,
+)
 
 pytestmark = pytest.mark.rigSession("wayland")
 

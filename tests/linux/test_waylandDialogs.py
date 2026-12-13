@@ -2,8 +2,9 @@
 again, a modal one without its loop ending, and one the compositor does not give the keyboard says how
 to reach it.
 
-The set-up is test_waylandMenu.py's: Linda natively beside the GTK 4 key probe, a plugin of the test's
-own that opens and raises NVDA's windows and records what it sees, and an AT-SPI listener.
+The set-up is test_waylandMenu.py's, from waylandSession: Linda natively beside the GTK 4 key probe, a
+plugin of the test's own that opens and raises NVDA's windows and records what it sees, and an AT-SPI
+listener.
 
 tests/linux/wayland-gate SCRATCH runs this file under Mutter and sway:
 
@@ -17,7 +18,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from test_waylandMenu import ACTIVATION_BOUND, MENU_TITLE, Lines, WaylandSession
+from waylandSession import ACTIVATION_BOUND, MENU_TITLE, Lines, WaylandSession
 
 SETTINGS = "Linda Settings"
 QUESTION = "Probe question"
