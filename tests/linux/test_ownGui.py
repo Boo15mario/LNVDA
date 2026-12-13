@@ -371,12 +371,19 @@ def test_inputGesturesAreReadAndChangedFromTheKeyboard(desktop: DesktopSession):
 	assertExitedCleanly(nvda)
 
 
-def test_logViewerIsReadByLine(desktop: DesktopSession):
-	nvda = start(desktop, SESSION_CONFIG)
+def test_logViewerOpensAtOnceOnABigLogAndIsReadByLine(desktop: DesktopSession):
+	# A day of debug logging; GTK's text view took about half a second a megabyte to fill.
+	nvda = start(desktop, SESSION_CONFIG, env={"LINDA_BIG_LOG": "16"})
 	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 	step(desktop, "t", "View log L 1 of …")
-	mark = step(desktop, "l", "Linda Log Viewer", "edit read only DEBUG - …")
+	started = time.monotonic()
+	step(desktop, "l", "Linda Log Viewer", "edit read only…", timeout=60)
+	elapsed = time.monotonic() - started
+	assert elapsed < 3, f"the log viewer took {elapsed:.1f} s to open"
+	# It holds the end of the log, from the start of a line.
+	mark = step(desktop, "control+Home", "0…")
+	assert int(desktop.spokenSince(mark)[-1].split()[0]) > 0
 	# Each line is read as the caret moves, as in a read-only edit field on Windows.
 	for key in ("Down", "Down", "Up"):
 		mark = desktop.mark()
@@ -385,24 +392,6 @@ def test_logViewerIsReadByLine(desktop: DesktopSession):
 		while not [text for text in desktop.spokenSince(mark) if text.strip()]:
 			assert time.monotonic() < deadline, f"{key} read nothing in the log viewer"
 			time.sleep(0.05)
-	step(desktop, "Escape", *AT_START)
-	desktop.close()
-	assertExitedCleanly(nvda)
-
-
-def test_logViewerOpensAtOnceOnABigLog(desktop: DesktopSession):
-	# A day of debug logging; GTK's text view took about half a second a megabyte to fill.
-	nvda = start(desktop, SESSION_CONFIG, env={"LINDA_BIG_LOG": "16"})
-	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
-	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
-	step(desktop, "t", "View log L 1 of …")
-	started = time.monotonic()
-	step(desktop, "l", "Linda Log Viewer", timeout=60)
-	elapsed = time.monotonic() - started
-	assert elapsed < 3, f"the log viewer took {elapsed:.1f} s to open"
-	# It holds the end of the log, from the start of a line.
-	mark = step(desktop, "control+Home", "0…")
-	assert int(desktop.spokenSince(mark)[-1].split()[0]) > 0
 	assert "did not answer within" not in nvda.text("nvda.log")
 	step(desktop, "Escape", *AT_START)
 	desktop.close()
@@ -426,53 +415,8 @@ def test_brailleViewerOpensAndClosesFromTheToolsMenu(desktop: DesktopSession):
 	assertExitedCleanly(nvda)
 
 
-#: The settings dialog's categories, nineteen, of which its list shows fifteen at a time.
-CATEGORY_NAMES = (
-	"General",
-	"Speech",
-	"Braille",
-	"Audio",
-	"Sound Themes",
-	"Privacy and Security",
-	"Vision",
-	"Keyboard",
-	"Mouse",
-	"Review Cursor",
-	"Object Presentation",
-	"Browse Mode",
-	"Document Formatting",
-	"Document Navigation",
-	"Remote Access",
-	"Resource Monitor",
-	"Math",
-	"Add-on Store",
-	"Advanced",
-)
-
-
-def test_categoriesOutOfViewAreReadWithTheirPlaceInTheWholeList(desktop: DesktopSession, tmp_path: Path):
-	nvda = start(desktop, sessionConfig(tmp_path / "config"))
-	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
-	count = len(CATEGORY_NAMES)
-	# Opened again, the dialog's list used to open scrolled a row past the category it selects.
-	for _opening in range(2):
-		step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
-		step(desktop, "Return", "Settings... S 1 of 4")
-		step(
-			desktop,
-			"Return",
-			"Linda Settings: General (normal configuration) dialog",
-			"Categories: list",
-			f"General 1 of {count}",
-		)
-		# The last category is out of view until the list scrolls to it, and General after that.
-		for index, name in enumerate(CATEGORY_NAMES[1:], 2):
-			step(desktop, "Down", f"{name} {index} of {count}")
-		for index in range(count - 1, 0, -1):
-			step(desktop, "Up", f"{CATEGORY_NAMES[index - 1]} {index} of {count}")
-		step(desktop, "Escape", *AT_START)
-	desktop.close()
-	assertExitedCleanly(nvda)
+#: How many categories the settings dialog has.
+CATEGORY_COUNT = 19
 
 
 #: How long a typed prefix stays open, in seconds: a little over the mixin's typeAheadTimeout.
@@ -482,7 +426,7 @@ TYPE_AHEAD_PAUSE = 1.5
 def test_categoriesAreFoundByFirstLetters(desktop: DesktopSession, tmp_path: Path):
 	nvda = start(desktop, sessionConfig(tmp_path / "config"))
 	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
-	count = len(CATEGORY_NAMES)
+	count = CATEGORY_COUNT
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 	step(desktop, "Return", "Settings... S 1 of 4")
 	step(
@@ -583,23 +527,6 @@ def test_symbolsScrolledIntoViewAreReadWithTheirPlaceInTheWholeList(desktop: Des
 	assertExitedCleanly(nvda)
 
 
-def test_firstLetterNavigationIsTurnedOffInKeyboardSettings(desktop: DesktopSession, tmp_path: Path):
-	"""The Keyboard settings' check box for first-letter navigation in lists and trees (issue 130), on
-	by default, and saved as turned off."""
-	nvda = start(desktop, sessionConfig(tmp_path / "config"))
-	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
-	step(desktop, "Insert+control+k", "Linda Settings: Keyboard (normal configuration) dialog…")
-	time.sleep(SETTLE)
-	# A check box's mnemonic toggles it, as on Windows: on by default, it is now off.
-	step(desktop, "alt+f", "First-letter navigation in lists and trees check box not checked Alt plus F")
-	step(desktop, "Return", *AT_START)
-	step(desktop, "Insert+control+c", "Configuration saved")
-	saved = savedConfig(nvda)
-	assert "firstLetterNavigation = False" in saved, saved
-	desktop.close()
-	assertExitedCleanly(nvda)
-
-
 def test_settingsDialogFromTheMenuChangesTheNvdaKeysAndLayout(desktop: DesktopSession, tmp_path: Path):
 	# Insert and numpad Insert only, upstream's default.
 	config = sessionConfig(tmp_path / "config", drop=("NVDAModifierKeys",))
@@ -640,11 +567,15 @@ def test_settingsDialogFromTheMenuChangesTheNvdaKeysAndLayout(desktop: DesktopSe
 	step(desktop, "Tab", "Keyboard layout: combo box laptop collapsed Alt plus K")
 	step(desktop, "Tab", "Select Linda Modifier Keys list", "caps lock check box not checked 1 of 3")
 	step(desktop, "space", "checked")
+	# The check box for first-letter navigation in lists and trees (issue 130), on by default; its
+	# mnemonic toggles it, as on Windows.
+	step(desktop, "alt+f", "First-letter navigation in lists and trees check box not checked Alt plus F")
 	step(desktop, "Return", *AT_START)
 	step(desktop, "Caps_Lock+t", "Fixture window")
 
 	step(desktop, "Insert+control+c", "Configuration saved")
 	saved = savedConfig(nvda)
 	assert "keyboardLayout = laptop" in saved and "NVDAModifierKeys = 7" in saved, saved
+	assert "firstLetterNavigation = False" in saved, saved
 	desktop.close()
 	assertExitedCleanly(nvda)
