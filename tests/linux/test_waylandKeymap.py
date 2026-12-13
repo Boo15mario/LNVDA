@@ -315,7 +315,8 @@ for option in waylandKeymap.optionTable("evdev"):
 
 @pytest.mark.rigSession("x11")
 def test_aKeymapNoNamesMakeIsLeftUnnamed(tmp_path: Path):
-	"""A keymap the user wrote, as sway's xkb_file gives one: no names make it, and none are given."""
+	"""A keymap the user wrote, as sway's xkb_file gives one: no names make it, and none are given; the
+	feed keeps the desktop's own layout, and the log says once how many keys differ."""
 	result = runModule(
 		tmp_path,
 		r"""
@@ -327,10 +328,21 @@ edited = re.sub(r"(key <AC01>[^\[]*\[\s*)(a|0x61)\b", r"\g<1>0x62", text, count=
 assert edited != text
 keymap = xkb.Context().keymap_new_from_string(edited)
 base = LayoutSnapshot(("evdev", "pc105", "pl", "", ""), source="environment")
-result = waylandKeymap.nameKeymap(keymap, edited, base)
+feed = waylandKeymap.WaylandKeymapFeed(stubFeed(desktopLayout.GnomeLayoutFeed, base._replace(source="gnome")), None)
+feed._keymapChanged(edited.encode())
+first = feed.start(onChange)
+feed.stop()
+result = {"named": waylandKeymap.nameKeymap(keymap, edited, base), "first": plain(first)}
 """,
 	)
-	assert result.value is None
+	assert result.value["named"] is None
+	assert result.value["first"][0] == ["evdev", "pc105", "pl", "", ""]
+	assert result.value["first"][4] == "gnome"
+	records = moduleRecords(result)
+	assert (
+		"Keyboard layout: no names make the compositor's keymap, so the desktop's layout stands; 1 keys differ"
+		in records
+	), records
 
 
 @pytest.mark.rigSession("x11")
@@ -998,32 +1010,3 @@ def test_swaysOptionsItsIPCDoesNotSay(tmp_path: Path):
 	assert value["changes"] == [[list(names), 0, *first[2:]]]
 	assert value["threads"] == []
 	assert "Keyboard layout: named from the compositor's keymap: pl,us, in use us" in moduleRecords(result)
-
-
-@pytest.mark.rigSession("sway")
-def test_aKeymapNoNamesMakeLeavesTheDesktopsLayout(tmp_path: Path):
-	"""A keymap the user wrote, as sway's xkb_file gives one: sway's own feed's layout stands, and the
-	log says once how many keys differ."""
-	from xkbcommon import xkb
-
-	text = xkb.Context().keymap_new_from_names("evdev", "pc105", "pl").get_as_string()
-	edited = re.sub(r"(key <AC01>[^\[]*\[\s*)(a|0x61)\b", r"\g<1>0x62", text, count=1)
-	assert edited != text
-	with swayKeyboard(edited):
-		time.sleep(0.2)
-		result = runModule(
-			tmp_path,
-			r"""
-feed = waylandKeymap.create(None)
-first = feed.start(onChange)
-feed.stop()
-result = plain(first)
-""",
-		)
-	assert result.value[0] == ["evdev", "pc105", "pl", "", ""]
-	assert result.value[4] == "sway"
-	records = moduleRecords(result)
-	assert (
-		"Keyboard layout: no names make the compositor's keymap, so the desktop's layout stands; 1 keys differ"
-		in records
-	), records
