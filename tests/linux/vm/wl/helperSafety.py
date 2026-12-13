@@ -2,7 +2,8 @@
 no Linda, as the keyd cases prove them in the X guest, so that Linda's own acceptance on a desktop
 stands on a helper seen to hold there: the grab, the virtual keyboard's settle, what the helper costs
 a key, the lock lights, keyboards that come and go, the emergency chord, a switch to a text console
-and back, the helper's own watchdog thread, and systemd's watchdog for a helper stopped outright.
+and back, the helper's own watchdog thread, systemd's watchdog for a helper stopped outright, and a
+client that dies with keys held down.
 
 The file has two halves. On the host, run(ground) runs it all as subtests of one boot, in an order in
 which each leaves the helper as the next expects, and answers the figures it measured by name. A
@@ -1182,6 +1183,45 @@ def stopped(ground: "Ground", keyboard: "FakeKeyboard", client: "KeydClient", fi
 		assert appKeyvals(app) == ["w"], app
 
 
+# A client that dies with keys held down.
+
+
+def clientDies(ground: "Ground", keyboard: "FakeKeyboard", client: "KeydClient") -> None:
+	"""With the client capturing, as stopped leaves it; the client is gone after. A client that dies in
+	the middle of a chord, with Shift passed on and Insert kept, both held down: the helper lets go at
+	once, Shift is released on the virtual keyboard, Insert never reaches the desktop, and the keyboard
+	is the desktop's again with nothing stuck down."""
+	client.verdicts("pass", KEY_INSERT="keep")
+
+	with ground.subtest("the client dies holding Shift passed and Insert kept"):
+		mark = ground.mark()
+		keyboard.run({"press": "KEY_LEFTSHIFT"}, {"sleep": 0.05}, {"press": "KEY_INSERT"})
+		client.waitFor("VERDICT", mark, lambda r: r["keep"])
+		ground.waitForKeys("evdev", [("KEY_LEFTSHIFT", 1)], mark, device=VIRTUAL_KEYBOARD)
+		job = f"keyd-{client.name}"
+		ground.session({"op": "signal", "name": job, "signal": "SIGKILL"})
+		ground.waitFor(lambda: not ground.running(job), "the client to die")
+		ground.waitForKeys(
+			"evdev", [("KEY_LEFTSHIFT", 1), ("KEY_LEFTSHIFT", 0)], mark, device=VIRTUAL_KEYBOARD
+		)
+		ground.waitForHelperLog("the client, process", mark)
+		inserts = [
+			r
+			for r in ground.keys("evdev", mark, device=VIRTUAL_KEYBOARD) + ground.keys("app", mark)
+			if r["key"] == "KEY_INSERT"
+		]
+		assert not inserts, inserts
+
+	with ground.subtest("the keyboard is the desktop's again, with nothing down"):
+		mark = ground.mark()
+		keyboard.run({"release": "KEY_INSERT"}, {"release": "KEY_LEFTSHIFT"}, {"tap": "KEY_Q"})
+		# The releases reach the readers of the keyboard, the compositor among them, which never had
+		# the presses and passes no release of them to a program.
+		waitForKeyFrom(ground, "KEY_Q", mark, UHID)
+		app = ground.waitForKeys("app", typedKeys("KEY_Q"), mark)
+		assert appKeyvals(app) == ["q"], app
+
+
 def run(ground: "Ground") -> dict[str, object]:
 	"""Every subtest, in one boot, with no Linda; answers the figures measured, by subtest."""
 	figures: dict[str, object] = {}
@@ -1198,6 +1238,7 @@ def run(ground: "Ground") -> dict[str, object]:
 	console(ground, keyboard, client, figures)
 	watchdogThread(ground, keyboard, client, figures)
 	stopped(ground, keyboard, client, figures)
+	clientDies(ground, keyboard, client)
 	return figures
 
 
