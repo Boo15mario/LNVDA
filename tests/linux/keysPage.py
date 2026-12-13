@@ -168,7 +168,10 @@ class KeysPage:
 		time.sleep(webSession.CACHE_FILL_SECONDS)
 
 	def log(self) -> list[str]:
-		"""Each key press that reached the page, as webSession.pageKeyLog names it."""
+		"""Each key press that reached the page, in order: the key's name as the browser gives it ("a",
+		"H", "Enter", "ArrowDown"), "Space" for the space bar, with "Control+", "Alt+" and "Meta+" before
+		it for those held, and "Shift+" before a named key with Shift held. Modifiers pressed alone are
+		not logged. Auto-repeated presses are."""
 		return self._Atspi.Text.get_text(self._log, 0, -1).split()
 
 	def field(self) -> str:
