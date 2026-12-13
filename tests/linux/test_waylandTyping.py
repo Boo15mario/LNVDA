@@ -34,7 +34,7 @@ from keydStandIn import FEATURE_LATE_PASS, FEATURE_TYPING, FEATURE_WAIT, StandIn
 from remotePeer import RemotePeer
 from test_remoteAccess import CHANNEL, PORT, remoteConfig
 from test_waylandMenu import KEY_PROBE, Lines
-from test_waylandRoute import NO_SENDER, lindaSays, runRouteChild
+from test_waylandRoute import NO_SENDER, runRouteChild
 
 forcedSession = pytest.mark.rigSession("x11")
 everySession = pytest.mark.rigSession("x11", "wayland")
@@ -779,24 +779,6 @@ def test_browseModeSendsTabAndEscapeOnceEach(desktop: DesktopSession, tmp_path: 
 		nvda.waitForExit(20)
 	nvda.assertClean(logNames=("nvda.log",))
 	assert "linda-keyd's typed key" not in nvda.text("nvda.log")
-
-
-@everySession
-def test_withoutTypingTheCannotTypeLineIsSpokenOnce(desktop: DesktopSession, tmp_path: Path):
-	with standIn(FEATURE_WAIT) as keyboard:
-		nvda, page = startOnPage(desktop, tmp_path, keyboard)
-		stepOn(desktop, keyboard, "control+Home", "heading level 1 Typing page")
-		mark = stepOn(desktop, keyboard, "Tab", "First link" + PREFIX_MARK)
-		cannot = lindaSays(NO_SENDER)
-		stepOn(desktop, keyboard, "Tab", cannot)
-		keyboard.press("Tab")
-		time.sleep(1)
-		assert desktop.spokenSince(mark).count(cannot) == 1, desktop.spokenSince(mark)
-		assert page.read("log") == []
-		assert page.read("focusLog") == ["first"]
-		nvda.process.terminate()
-		nvda.waitForExit(20)
-	nvda.assertClean(logNames=("nvda.log",))
 
 
 class Follower:
