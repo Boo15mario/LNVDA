@@ -9,7 +9,7 @@ from pathlib import Path
 
 import harness
 import pytest
-from test_kernelKeys import runKernelChild
+from kernelChild import runKernelChild
 
 #: keydClient's lights, as the tests do not import the product.
 LOCK_NUM, LOCK_CAPS, LOCK_SCROLL = 1, 2, 4

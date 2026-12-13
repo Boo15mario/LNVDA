@@ -8,7 +8,7 @@ fault is there. Run under the rig:
 from pathlib import Path
 
 import pytest
-from test_kernelKeys import LET_GO_MESSAGE, runKernelChild
+from kernelChild import LET_GO_MESSAGE, runKernelChild
 
 #: Reads the window's key events with the modifiers each came with.
 STATEFUL_KEYS = r"""

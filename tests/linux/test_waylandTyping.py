@@ -579,9 +579,9 @@ keyboard.close()
 def test_anXSessionAsksForNoTyping(tmp_path: Path):
 	"""In an X session the kernel source never types: the route asks the helper for WAIT alone, as
 	before, even of one that would grant typing, and keys are sent through the X source."""
-	import test_kernelKeys
+	import kernelChild
 
-	value = test_kernelKeys.runKernelChild(tmp_path, X_SESSION_CHILD, standIn={"features": TYPING})
+	value = kernelChild.runKernelChild(tmp_path, X_SESSION_CHILD, standIn={"features": TYPING})
 	assert value == {"granted": FEATURE_WAIT, "canType": False, "sender": "X11KeySource"}
 
 

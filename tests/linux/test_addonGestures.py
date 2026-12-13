@@ -24,9 +24,9 @@ import keysPage as browseKeys
 import pytest
 import webSession
 from desktopSession import PREFIX_MARK, DesktopSession
+from kernelChild import runKernelChild
 from keydStandIn import StandIn, virtualKeyboardName
 from keySession import STARTUP_TIMEOUT, Keyboard, configText
-from test_kernelKeys import runKernelChild
 from waylandSession import KeyProbe, waylandLinda
 
 #: Seconds NVDA has to say what a key asked for, and the probe to report a key.

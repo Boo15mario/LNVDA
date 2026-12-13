@@ -8,7 +8,7 @@ harness. Each test fails while the fault is there. Run under the rig:
 from pathlib import Path
 
 import pytest
-from test_kernelKeys import LET_GO_MESSAGE, runKernelChild
+from kernelChild import LET_GO_MESSAGE, runKernelChild
 
 #: Keys NVDA was told are down and was never told are up, by virtual-key code, from what it was
 #: delivered.
