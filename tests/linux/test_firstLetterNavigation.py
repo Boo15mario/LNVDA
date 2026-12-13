@@ -6,7 +6,6 @@ xdotool, so they go through NVDA's key capture as a person's do.
 LINDA_RIG_WM=marco nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_firstLetterNavigation.py
 """
 
-import json
 import subprocess
 import time
 from collections.abc import Iterator
@@ -16,11 +15,7 @@ import pytest
 from atspiSession import CONFIG, STARTUP_TIMEOUT, Reader
 from atspiSession import startApp as _startApp
 from desktopSession import PREFIX_MARK, DesktopSession
-
-TITLE = "First letter window"
-#: Seconds after which the next character starts a new search: NVDAObjects.AtSpi.typeAhead.TIMEOUT, and
-#: a little more. Characters typed within it make a prefix, so "b", "b", "c" finds what begins "bbc".
-NEW_SEARCH = 1.2
+from firstLetterApp import NEW_SEARCH, TITLE, appState
 
 
 @pytest.fixture
@@ -36,18 +31,6 @@ def _press(desktop: DesktopSession, *keys: str):
 def _typeQuickly(text: str):
 	"""Type text with 50 ms between the characters, well within the time that makes them one prefix."""
 	return lambda: subprocess.run(["xdotool", "type", "--delay", "50", text], check=True)
-
-
-def appState(app: subprocess.Popen) -> dict:
-	"""Where the fixture's lists have their cursors and selections, as GTK has them."""
-	assert app.stdin is not None and app.stdout is not None
-	app.stdin.write("state\n")
-	app.stdin.flush()
-	while True:
-		line = app.stdout.readline()
-		assert line, "the fixture quit"
-		if line.startswith("{"):
-			return json.loads(line)
 
 
 def test_gtkListsSearchByFirstLetter(desktop: DesktopSession, tmp_path: Path):

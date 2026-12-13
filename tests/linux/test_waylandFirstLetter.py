@@ -12,8 +12,8 @@ from pathlib import Path
 
 import desktopSession
 import pytest
+from firstLetterApp import NEW_SEARCH, TITLE, appState
 from keydStandIn import code
-from test_firstLetterNavigation import NEW_SEARCH, TITLE, appState
 from waylandSession import (
 	STARTUP_BOUND,
 	socketDir,  # noqa: F401
