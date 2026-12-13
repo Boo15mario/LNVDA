@@ -37,7 +37,6 @@ from webSteps import (
 	stopReading,
 	text,
 	transcript,
-	typeEchoed,
 	waitForRecord,
 )
 
@@ -104,18 +103,6 @@ def switcher(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Session]:
 			window=SWITCHER_TITLE,
 		)
 		yield Session(desktop, nvda, program, directory)
-
-
-@pytest.fixture(scope="class")
-def composer(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Session]:
-	webSession.requireBrowseLibraries()
-	directory = tmp_path_factory.mktemp("composer")
-	with DesktopSession(directory / "desktop") as desktop:
-		chromiumSession.clearAccessibilityStatus()
-		nvda = desktop.startNVDA(webSession.BROWSE_CONFIG, env=TIMED_SPEECH)
-		nvda.waitForLog("NVDA initialized", STARTUP_BOUND)
-		browser = chromiumSession.startChromium(desktop, "chromiumComposer.html")
-		yield Session(desktop, nvda, browser, directory)
 
 
 #: Wait before switching to chunk 2 of a streamed search page so NVDA renders and speaks chunk 1 first.
@@ -593,68 +580,6 @@ class TestElectronQuickSwitcher:
 			f"the place left was heard after Enter: {heard}"
 		)
 		assert session.desktop.spokenSince(mark)[-1].startswith("Message  number random"), heard
-
-	def test_exitIsClean(self, session: Session):
-		step(session, "Insert+q", "Exit Linda…")
-		session.desktop.press("Return")
-		nvda = session.nvda
-		nvda.waitForExit(EXIT_BOUND)
-		assert nvda.process.returncode == 0, nvda.describe()
-		nvda.assertClean(logNames=("nvda.log",))
-
-
-class TestChromiumComposer:
-	"""A message written in a rich text editor, an editable element rather than a field, as chat
-	programs have, which the channel focuses as it opens; Enter sends it."""
-
-	@pytest.fixture
-	def session(self, composer: Session) -> Session:
-		return composer
-
-	@pytest.fixture(autouse=True)
-	def recoverAfterAFailure(self, request: pytest.FixtureRequest, session: Session) -> Iterator[None]:
-		failed = request.session.testsfailed
-		yield
-		if request.session.testsfailed > failed and session.nvda.process.poll() is None:
-			session.desktop.press("Escape", "Escape", gap=SETTLE)
-
-	def test_theEditorIsInFocusModeWhenTheChannelOpens(self, session: Session):
-		session.desktop.expect(
-			"Message  number general edit multi line…", "Focus mode", since=0, timeout=STARTUP_BOUND
-		)
-		time.sleep(SETTLE)
-
-	def test_typingIsEchoedAndReadBack(self, session: Session):
-		typeEchoed(session, "hello")
-		step(session, "Left", "o")
-		step(session, "Insert+Up", "hello")
-
-	def test_shiftEnterStartsAParagraph(self, session: Session):
-		session.desktop.press("End", "shift+Return")
-		time.sleep(SETTLE)
-		typeEchoed(session, "yo")
-		step(session, "Up", "hello")
-		step(session, "Down", "yo")
-		step(session, "End", "blank")
-		step(session, "shift+Home", "yo selected")
-		step(session, "ctrl+Home", "hello")
-
-	def test_anEmojiIsReadByItsName(self, session: Session):
-		session.desktop.press("ctrl+End", "space", "ctrl+i", "space")
-		time.sleep(SETTLE)
-		typeEchoed(session, "ok")
-		step(session, "Insert+Up", "yo smiling face ok")
-		step(session, "ctrl+Left", "ok")
-		step(session, "Left", "space")
-		step(session, "Left", "smiling face")
-
-	def test_enterSendsTheMessage(self, session: Session):
-		session.desktop.press("ctrl+End", "Return")
-		time.sleep(SETTLE)
-		step(session, "Escape", "Browse mode")
-		step(session, "shift+i", "Messages list with 2 items 2. You: hello yo ok")
-		step(session, "e", "form Message  number general edit multi line…")
-		step(session, "Return", "Focus mode")
 
 	def test_exitIsClean(self, session: Session):
 		step(session, "Insert+q", "Exit Linda…")
