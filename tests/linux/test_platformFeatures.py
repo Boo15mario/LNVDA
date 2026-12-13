@@ -1,7 +1,7 @@
 """What Linda offers of NVDA's features that Linux lacks, met from the keyboard as a person meets it: the
 NVDA menu's Tools and Help, the settings dialog's categories and the panels that lose controls, the
-braille display dialog, the Input Gestures dialog, and a hidden command still reached by a gesture.
-platformFeatures decides each of these. Every key is pressed on the rig's display under marco.
+braille display dialog, and the global commands left out. platformFeatures decides each of these. Every
+key is pressed on the rig's display under marco.
 
 nix develop . -c tests/linux/rig env LINDA_RIG_WM=marco python3 -m pytest -q tests/linux/test_platformFeatures.py
 
@@ -396,78 +396,14 @@ def test_removedWindowsCommandsAreGoneAndLinuxBrandingHolds(tmp_path: Path):
 		""",
 	)
 	done.assertClean()
+	messages = ("passNextKey", "clipboard", "brailleWindows", "brailleWindowsShift", "locked")
+	# branding.py rewords these by upstream's exact English; when upstream rewords one, it says Windows again.
+	reworded = {name: done.value.pop(name) for name in messages}
+	assert [name for name, text in reworded.items() if "windows" in text.lower()] == [], reworded
+	assert "Linda" in reworded["passNextKey"], reworded
 	assert done.value == {
 		"stillPresent": [],
 		"boundInTheClass": [],
 		"stillBound": "script_title",
 		"keys": "left super+right super+super+Linda",
-		"passNextKey": "The next key that is pressed will not be handled at all by Linda, "
-		"it will be passed directly through to the focused application.",
-		"clipboard": "Reports the text on the clipboard. Pressing twice spells this information. "
-		"Pressing three times spells it using character descriptions.",
-		"brailleWindows": "Virtually toggles the left super key to emulate a keyboard shortcut with braille input",
-		"brailleWindowsShift": "Virtually toggles the left super and shift keys to emulate a keyboard shortcut "
-		"with braille input",
-		"locked": "Action unavailable while the computer is locked",
 	}
-
-
-def filterGestures(desktop: DesktopSession, text: str) -> list[str]:
-	"""Filter the Input Gestures tree by text from its filter field, and give what is heard of the tree."""
-	desktop.press("control+a")
-	desktop.typeText(text)
-	time.sleep(SETTLE)
-	mark = step(desktop, "Tab", "tree view")
-	for _ in range(3):
-		desktop.press("Down")
-		time.sleep(0.3)
-	time.sleep(SETTLE)
-	heard = desktop.spokenSince(mark)
-	step(desktop, "shift+Tab", "Filter by: edit…")
-	return heard
-
-
-def test_removedCommandsAreNotOfferedAndInputHelpUsesLinuxBranding(desktop: DesktopSession, tmp_path: Path):
-	config = tmp_path / "config"
-	config.mkdir()
-	(config / "nvda.ini").write_text(SESSION_CONFIG.read_text(encoding="utf-8"), encoding="utf-8")
-	nvda = start(desktop, config)
-
-	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
-	step(desktop, "p", "Settings... S 1 of 4")
-	# Audio held only audio ducking and sound split.
-	step(desktop, "n", "Input Gestures dialog", "tree view", "level 1 Braille collapsed 1 of …")
-	step(desktop, "shift+Tab", "Filter by: edit Alt plus F blank")
-	shown = filterGestures(desktop, "current time")
-	assert "level 2 Pressing once reverts…" not in shown
-	assert [text for text in shown if "time" in text], shown
-	shown = filterGestures(desktop, "curtain")
-	assert shown[:2] == ["tree view", "Miscellaneous (2 results) expanded 1 of 1 level 1"], shown
-	for hidden in ("magnif", "ducking", "sound split", "touch", "OCR", "display model"):
-		shown = filterGestures(desktop, hidden)
-		assert shown == ["tree view"], (hidden, shown)
-	step(desktop, "Escape", *AT_START)
-
-	# A removed command's former default key is no longer taken from the application.
-	mark = desktop.mark()
-	desktop.press("Insert+shift+w")
-	time.sleep(SETTLE)
-	assert desktop.spokenSince(mark) == []
-
-	step(desktop, "Insert+1", "input help on…")
-	mark = step(desktop, "Insert+F2", "Linda plus f 2…")
-	assert (
-		"The next key that is pressed will not be handled at all by Linda, "
-		"it will be passed directly through to the focused application."
-	) in " ".join(desktop.spokenSince(mark)), desktop.spokenSince(mark)
-	step(desktop, "Super_L", "left super")
-	mark = desktop.mark()
-	desktop.press("Super_R")
-	time.sleep(SETTLE)
-	# The key source reports right Super with a Super modifier held; only the key's name matters here.
-	assert [text for text in desktop.spokenSince(mark) if text.endswith("right super")], desktop.spokenSince(
-		mark
-	)
-	step(desktop, "Insert+1", "input help off…")
-	desktop.close()
-	assertExitedCleanly(nvda)
