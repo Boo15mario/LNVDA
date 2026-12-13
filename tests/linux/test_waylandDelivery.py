@@ -398,8 +398,9 @@ result = steps
 
 @pytest.mark.rigSession("x11")
 def test_theLightProbesWord(tmp_path: Path):
-	"""virtual(status), which nothing calls yet: SEEN is a proof, remembered as the probe's; UNSEEN is
-	absence only on a desktop the probe saw before; OLD says nothing."""
+	"""virtual(status), the route's onVirtual for the helper's word on its keyboard's lights: SEEN is a
+	proof, remembered as the probe's; UNSEEN is absence only on a desktop the probe saw before; OLD says
+	nothing."""
 	value = runDelivery(tmp_path, VIRTUAL_CHILD)
 	assert value["unseen, never seen"] == ["unknown", []]
 	assert value["seen"] == ["present", f"sway {today()} probed\n"]
