@@ -18,14 +18,12 @@ import harness
 import pytest
 import remotePeer
 from desktopSession import DesktopSession, readClipboard
-from keySession import ENTRY_TEXT, Keyboard, _DeviceFakeInput, configText, entryState, waitForEntry
-from remotePeer import RemotePeer
+from keySession import ENTRY_TEXT, Keyboard, _DeviceFakeInput, entryState, waitForEntry
+from remotePeer import CHANNEL, PORT, RemotePeer, remoteConfig
 from Xlib import display
 
 #: Seconds NVDA has to start and speak the focus.
 STARTUP_TIMEOUT = 60.0
-PORT = 16839
-CHANNEL = "rigchannel"
 #: Windows virtual-key codes the peer sends, as NVDA's keyboard hook on Windows reports them.
 VK_BACK = 0x08
 VK_TAB = 0x09
@@ -92,19 +90,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		time.sleep(1.5)
 		log.info("remote probe: idle")
 """
-
-
-def remoteConfig(directory: Path, mode: int) -> Path:
-	"""A configuration directory for NVDA hosting the relay server and joining it, as follower with
-	mode 0 and as leader with mode 1."""
-	directory.mkdir(parents=True)
-	(directory / "nvda.ini").write_text(
-		configText("desktop", 6) + "[remote]\n\tenabled = True\n\t[[controlServer]]\n\t\tautoconnect = True\n"
-		f"\t\tselfHosted = True\n\t\tconnectionMode = {mode}\n\t\tport = {PORT}\n\t\tkey = {CHANNEL}\n"
-		"\t[[ui]]\n\t\tconfirmDisconnectAsFollower = False\n",
-		encoding="utf-8",
-	)
-	return directory
 
 
 def probeHooks(directory: Path) -> dict[str, str]:

@@ -31,8 +31,7 @@ import remotePeer
 import webSession
 from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import FEATURE_LATE_PASS, FEATURE_TYPING, FEATURE_WAIT, StandIn, code
-from remotePeer import RemotePeer
-from test_remoteAccess import CHANNEL, PORT, remoteConfig
+from remotePeer import CHANNEL, PORT, RemotePeer, remoteConfig
 from waylandSession import KEY_PROBE, NO_SENDER, Lines, runRouteChild
 
 forcedSession = pytest.mark.rigSession("x11")
