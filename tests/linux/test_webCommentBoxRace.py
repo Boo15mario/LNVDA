@@ -14,7 +14,8 @@ from collections.abc import Iterator
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import (
+from test_webCommentBox import BOX, COMMENT, EMBEDDED_OBJECT, FIRST, PAGE, SECOND, boxText
+from webSteps import (
 	EXIT_BOUND,
 	STARTUP_BOUND,
 	TIMED_SPEECH,
@@ -22,7 +23,6 @@ from test_browseUsable import (
 	step,
 	typeEchoed,
 )
-from test_webCommentBox import BOX, COMMENT, EMBEDDED_OBJECT, FIRST, PAGE, SECOND, boxText
 
 
 @pytest.fixture(scope="module")

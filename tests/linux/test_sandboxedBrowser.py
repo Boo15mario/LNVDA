@@ -26,7 +26,7 @@ import harness
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import EXIT_BOUND, STARTUP_BOUND, TIMED_SPEECH, step, stopReading
+from webSteps import EXIT_BOUND, STARTUP_BOUND, TIMED_SPEECH, step, stopReading
 
 #: What the engine logs when a program's own server could not be used and it reads it over the bus.
 OVER_THE_BUS = "over the accessibility bus, which is slower, because its peer-to-peer server at"

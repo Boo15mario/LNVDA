@@ -14,7 +14,7 @@ import chromiumSession
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import (
+from webSteps import (
 	EXIT_BOUND,
 	STARTUP_BOUND,
 	TIMED_SPEECH,

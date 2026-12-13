@@ -19,7 +19,7 @@ import chromiumSession
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import EXIT_BOUND, SETTLE, STARTUP_BOUND, TIMED_SPEECH, Session, step, typeEchoed
+from webSteps import EXIT_BOUND, SETTLE, STARTUP_BOUND, TIMED_SPEECH, Session, step, typeEchoed
 
 PAGE = "wrappedComposer.html"
 #: A page as Discord's channel is with nothing typed: a message above an empty message box.

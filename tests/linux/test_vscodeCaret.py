@@ -19,7 +19,7 @@ import chromiumSession
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import EXIT_BOUND, SETTLE, STARTUP_BOUND, STEP_BOUND, TIMED_SPEECH, Session, step
+from webSteps import EXIT_BOUND, SETTLE, STARTUP_BOUND, STEP_BOUND, TIMED_SPEECH, Session, step
 
 #: The reporter's line, alone in its file.
 LINE = "1234567890"

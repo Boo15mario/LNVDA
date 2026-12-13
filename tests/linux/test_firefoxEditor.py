@@ -15,7 +15,7 @@ from collections.abc import Iterator
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import (
+from webSteps import (
 	EXIT_BOUND,
 	SETTLE,
 	STARTUP_BOUND,

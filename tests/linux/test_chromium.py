@@ -25,7 +25,7 @@ import harness
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import (
+from webSteps import (
 	EXIT_BOUND,
 	FREEZE_MARKS,
 	SAY_ALL_BOUND,

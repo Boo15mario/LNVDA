@@ -15,7 +15,7 @@ from collections.abc import Iterator
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import EXIT_BOUND, SETTLE, STARTUP_BOUND, TIMED_SPEECH, Session, step
+from webSteps import EXIT_BOUND, SETTLE, STARTUP_BOUND, TIMED_SPEECH, Session, step
 
 PAGE = "contractions.html"
 #: What each field says as it takes the focus, before its text.

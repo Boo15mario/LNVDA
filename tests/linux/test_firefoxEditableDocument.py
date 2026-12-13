@@ -12,7 +12,7 @@ from collections.abc import Iterator
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import EXIT_BOUND, SETTLE, STARTUP_BOUND, TIMED_SPEECH, Session, step
+from webSteps import EXIT_BOUND, SETTLE, STARTUP_BOUND, TIMED_SPEECH, Session, step
 
 #: What the document says of itself as it takes the focus, before its current line.
 DOCUMENT = "Message body fixture document multi line editable"
