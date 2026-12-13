@@ -26,9 +26,12 @@ this order:
   polkit and /proc would all describe that other process, which the helper would admit; it turns the
   caller away as ended, asking neither. The same caller still there when it says HELLO is welcomed,
   and polkit finds its unit by the pidfd the helper gave it, which polkit can only do with a pidfd.
-- Processes of the session's own user whose session is not the one in front, because she has signed
-  in on a text console and switched to it, are turned away, and nothing is grabbed meanwhile; back in
-  front, the session's process is welcomed. This comes last, as it leaves her text session behind.
+- Once she has signed in on a text console and switched to it, a process of her X session, which is
+  then not the one in front, is turned away, and nothing is grabbed meanwhile. A process of her systemd
+  manager, in no session, is welcomed as of the session in front, her text console's, since the helper
+  judges such a process by its user's session in front once her graphical one is not (issue #168).
+  Back in front, the X session's process is welcomed. This comes last, as it leaves her text session
+  behind.
 
 Only one client is admitted at a time, so each subtest closes the client it was welcomed with.
 """
@@ -358,9 +361,15 @@ def notInFront(ground: "Ground", keyboard: "FakeKeyboard", xSession: str) -> Non
 		ground.machine.log(ground.shell("loginctl list-sessions --no-legend"))
 		goodbye = refused(ground, "behindX", "session")
 		assert goodbye["reason"] == "NOT_IN_FRONT" and "is not in front" in goodbye["text"], goodbye
-		goodbye = refused(ground, "behindManager", "userManager")
-		assert goodbye["reason"] == "NOT_IN_FRONT", goodbye
 		nothingHeld(ground, keyboard, mark)
+
+	with ground.subtest("a process of the user's systemd manager is welcomed as of her session in front"):
+		mark = ground.mark()
+		client = ground.keydClient("behindManager", "userManager")
+		assert client.connect()["welcome"]
+		said = ground.waitForHelperLog("admitted process", mark)[1]
+		assert said.endswith(f"of session {session}"), said
+		client.call("close")
 
 	with ground.subtest("back in front, the session's process is welcomed"):
 		mark = ground.mark()
