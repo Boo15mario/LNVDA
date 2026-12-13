@@ -1,10 +1,9 @@
 """Keyboard, mouse, touch and braille initialise, idle and terminate on Linux, touching no device.
 
-What is held here is that each of these starts and stops cleanly, that keyboard gestures keep working
-as values, that with no key source whatever needs the live keyboard raises NoLinuxImplementation
-(test_keys.py has the source the rig's display gives), and that synthetic key
-events handed to linuxPlatform.inputHook, which takes the place of the Windows hooks, reach a script
-through inputCore. Run under the rig:
+What is held here is that each of these starts and stops cleanly, and that synthetic key events
+handed to linuxPlatform.inputHook, which takes the place of the Windows hooks, reach a script through
+inputCore with what a key source answers of the layout and the key states, as test_keys.py has them
+end to end. Run under the rig:
 
 	nix develop . -c tests/linux/rig python3 -m pytest -p no:cacheprovider tests/linux/test_inputAtRest.py
 """
@@ -221,192 +220,8 @@ def test_deliveryFollowsTheHookState(tmp_path: Path):
 	}
 
 
-#: Gesture names as gesture maps and scripts give them: (name, main key, modifier names).
-GESTURE_NAMES = (
-	("NVDA+t", "t", ["NVDA"]),
-	("control+alt+n", "n", ["alt", "control"]),
-	("shift+numpad2", "numpad2", ["shift"]),
-	("NVDA+shift+upArrow", "upArrow", ["NVDA", "shift"]),
-	("NVDA+control+f", "f", ["NVDA", "control"]),
-	("alt+f4", "f4", ["alt"]),
-	("windows+d", "d", ["windows"]),
-	("leftControl+home", "home", ["control"]),
-	("numpadInsert+downArrow", "downArrow", ["NVDA"]),
-	("escape", "escape", []),
-	("f12", "f12", []),
-)
-
-
-@pytest.mark.parametrize("layout", ("desktop", "laptop"))
-def test_gestureNamesRoundTrip(tmp_path: Path, layout: str):
-	done, value = run(
-		tmp_path,
-		f"""
-		import config
-		import inputCore
-		from keyboardHandler import KeyboardInputGesture
-		from keyLabels import localizedKeyLabels
-
-		config.conf["keyboard"]["keyboardLayout"] = {layout!r}
-		result = {{"labels": localizedKeyLabels}}
-		for name in {[name for name, _main, _mods in GESTURE_NAMES]!r}:
-			gesture = KeyboardInputGesture.fromName(name)
-			again = KeyboardInputGesture.fromName("+".join(gesture._keyNamesInDisplayOrder))
-			result[name] = {{
-				"identifiers": list(gesture.identifiers),
-				"normalized": [inputCore.normalizeGestureIdentifier(i) for i in gesture.identifiers],
-				"again": [inputCore.normalizeGestureIdentifier(i) for i in again.identifiers],
-				"main": gesture.mainKeyName,
-				"modifiers": sorted(gesture.modifierNames),
-				"display": gesture.displayName,
-				"layout": gesture.layout,
-				"described": [
-					list(KeyboardInputGesture.getDisplayTextForIdentifier(inputCore.normalizeGestureIdentifier(i)))
-					for i in gesture.identifiers
-				],
-			}}
-		""",
-	)
-	done.assertClean()
-	labels = value["labels"]
-
-	# The NVDA key is Linda's key wherever it is said or shown, and nvda in an identifier.
-	assert labels["nvda"] == "Linda"
-	assert value["NVDA+t"]["display"] == "Linda+t"
-
-	def label(key: str) -> str:
-		return labels.get(key.lower(), key)
-
-	for name, main, modifiers in GESTURE_NAMES:
-		got = value[name]
-		layoutId, allLayoutsId = got["identifiers"]
-		assert layoutId.startswith(f"kb({layout}):") and allLayoutsId.startswith("kb:"), got
-		keyNames = "+".join(modifiers + [main])
-		assert got["normalized"] == [
-			inputCore_normalize(f"kb({layout}):{keyNames}"),
-			inputCore_normalize(f"kb:{keyNames}"),
-		]
-		assert got["again"] == got["normalized"]
-		assert got["main"] == main
-		assert got["modifiers"] == sorted(modifiers)
-		assert got["layout"] == layout
-		displayParts = got["display"].split("+")
-		assert displayParts[-1] == label(main)
-		assert sorted(displayParts[:-1]) == sorted(label(m) for m in modifiers)
-		(layoutSource, layoutText), (allSource, allText) = got["described"]
-		assert layoutSource == f"{layout} keyboard"
-		assert allSource == "keyboard, all layouts"
-		assert layoutText == allText
-		described = layoutText.split("+")
-		if "NVDA" in modifiers:
-			assert described[0] == "Linda"
-		assert described[-1] == label(main)
-		assert sorted(described) == sorted(label(k) for k in modifiers + [main])
-
-
-def inputCore_normalize(identifier: str) -> str:
-	"""inputCore.normalizeGestureIdentifier, restated so the expectation does not come from the code under test."""
-	prefix, keys = identifier.lower().split(":", 1)
-	return f"{prefix}:{'+'.join(sorted(keys.split('+')))}"
-
-
-def test_gestureModifierLogic(tmp_path: Path):
-	done, value = run(
-		tmp_path,
-		"""
-		import inputCore
-		import keyboardHandler
-		import winUser
-		from keyboardHandler import KeyboardInputGesture
-
-		inputCore.initialize()
-		nvda = KeyboardInputGesture.fromName("NVDA")
-		shift = KeyboardInputGesture.fromName("shift")
-		leftControlA = KeyboardInputGesture({(winUser.VK_LCONTROL, False)}, ord("A"), 0x1E, False)
-		shiftA = KeyboardInputGesture.fromName("shift+a")
-		upperT = KeyboardInputGesture.fromName("NVDA+T")
-		space = KeyboardInputGesture.fromName("space")
-		capsLock = KeyboardInputGesture.fromName("capsLock")
-		result = {
-			"layouts": sorted(KeyboardInputGesture.LAYOUTS),
-			"nvda": [nvda.isModifier, nvda.isNVDAModifierKey, nvda.mainKeyName],
-			"shift": [shift.isModifier, shift.isNVDAModifierKey, shift.isCharacter],
-			"generalized": sorted(leftControlA.generalizedModifiers),
-			"leftControlA": [leftControlA.isCharacter, leftControlA.shouldReportAsCommand, leftControlA.identifiers[1]],
-			"shiftA": [shiftA.isCharacter, shiftA.shouldReportAsCommand],
-			"upperT": [inputCore.normalizeGestureIdentifier(i) for i in upperT.identifiers],
-			"space": [space.isCharacter, space.shouldReportAsCommand],
-			"capsLock": [capsLock.isNVDAModifierKey, capsLock.shouldReportAsCommand],
-			"speechEffect": [shiftA.speechEffectWhenExecuted, shift.speechEffectWhenExecuted],
-			"altAlone": keyboardHandler.canModifiersPerformAction({(winUser.VK_MENU, False)}),
-			"controlShift": keyboardHandler.canModifiersPerformAction(
-				{(winUser.VK_CONTROL, False), (winUser.VK_SHIFT, False)}
-			),
-			"controlAlone": keyboardHandler.canModifiersPerformAction({(winUser.VK_CONTROL, False)}),
-		}
-		inputCore.terminate()
-		""",
-		objects=True,
-	)
-	done.assertClean()
-	assert value == {
-		"layouts": ["desktop", "laptop"],
-		"nvda": [True, True, "NVDA"],
-		"shift": [True, False, False],
-		"generalized": [[17, False]],
-		"leftControlA": [False, True, "kb:control+a"],
-		"shiftA": [True, False],
-		# An upper case letter in a key name is typed with shift, as VkKeyScanEx answers on Windows.
-		"upperT": ["kb(desktop):nvda+shift+t", "kb:nvda+shift+t"],
-		"space": [True, False],
-		# Caps lock is an NVDA key only when the configuration says so, which by default it does not.
-		"capsLock": [False, False],
-		"speechEffect": ["cancel", "pause"],
-		"altAlone": True,
-		"controlShift": True,
-		"controlAlone": False,
-	}
-
-
-@pytest.mark.parametrize(
-	("call", "missing"),
-	(
-		# Which key types a character other than an ASCII letter depends on the layout.
-		("KeyboardInputGesture.fromName('NVDA+.')", "keyboard layout lookup"),
-		("KeyboardInputGesture.fromName('NVDA+1')", "keyboard layout lookup"),
-		("KeyboardInputGesture.fromName('NVDA+\u00e9')", "keyboard layout lookup"),
-		# The numpad operators read whether num lock is on.
-		("KeyboardInputGesture.fromName('numpadPlus')", "keyboard state"),
-		# A key with no name of its own is named after what it types.
-		("KeyboardInputGesture(set(), 0xBA, 0x27, False).mainKeyName", "keyboard layout lookup"),
-		# Sending a key reads the key states first, and with no key source there are none.
-		("KeyboardInputGesture.fromName('control+a').send()", "keyboard state"),
-	),
-)
-def test_whatNeedsTheLiveKeyboardRaises(tmp_path: Path, call: str, missing: str):
-	done, value = run(
-		tmp_path,
-		f"""
-		import keyboardHandler
-		from keyboardHandler import KeyboardInputGesture
-		from linuxPlatform import NoLinuxImplementation
-
-		try:
-			{call}
-		except NoLinuxImplementation as e:
-			result = e.what
-		""",
-		objects=True,
-	)
-	done.assertClean(ignoring={"noLinuxImplementation"})
-	assert value == missing
-	assert done.noLinuxImplementation == [missing]
-
-
-#: Windows virtual-key and scan codes of the keys the seam test presses.
+#: Windows virtual-key and scan codes of the NVDA key the seam tests press.
 INSERT = (0x2D, 0x52, True)
-T = (0x54, 0x14, False)
-Q = (0x51, 0x10, False)
 
 SEAM = f"""
 import globalPluginHandler
@@ -416,20 +231,8 @@ import queueHandler
 import scriptHandler
 from linuxPlatform import inputHook
 
-INSERT, T, Q = {INSERT!r}, {T!r}, {Q!r}
+INSERT = {INSERT!r}
 ran = []
-
-
-class Plugin(globalPluginHandler.GlobalPlugin):
-	def script_test(self, gesture):
-		ran.append(
-			{{
-				"identifiers": [inputCore.normalizeGestureIdentifier(i) for i in gesture.identifiers],
-				"modifiers": sorted(gesture.modifierNames),
-			}}
-		)
-
-	__gestures = {{"kb:NVDA+t": "test"}}
 
 
 def press(key):
@@ -453,104 +256,7 @@ def drain():
 
 inputCore.initialize()
 keyboardHandler.initialize(Observer())
-globalPluginHandler.runningPlugins.add(Plugin())
 """
-
-
-def test_syntheticKeysReachABoundScript(tmp_path: Path):
-	done, value = run(
-		tmp_path,
-		SEAM,
-		"""
-		before = keyboardHandler.keyCounter
-		passed = [press(INSERT), press(T), release(T), release(INSERT)]
-		queued = drain()
-		result = {
-			"passed": passed,
-			"ran": ran,
-			"queued": queued,
-			"counted": keyboardHandler.keyCounter - before,
-			"trapped": sorted(keyboardHandler.trappedKeys),
-			"modifiers": sorted(keyboardHandler.currentModifiers),
-		}
-		keyboardHandler.terminate()
-		""",
-		objects=True,
-	)
-	done.assertClean()
-	assert value["passed"] == [False, False, False, False]
-	assert value["ran"] == [{"identifiers": ["kb(desktop):nvda+t", "kb:nvda+t"], "modifiers": ["NVDA"]}]
-	assert "_queueScriptCallback" in value["queued"]
-	assert value["counted"] == 2
-	assert value["trapped"] == []
-	assert value["modifiers"] == []
-
-
-def test_unboundKeyPassesToTheSystem(tmp_path: Path):
-	done, value = run(
-		tmp_path,
-		SEAM,
-		"""
-		passed = [press(Q), release(Q)]
-		queued = drain()
-		result = {"passed": passed, "ran": ran, "scripts": queued.count("_queueScriptCallback")}
-		keyboardHandler.terminate()
-		""",
-		objects=True,
-	)
-	done.assertClean()
-	assert value == {"passed": [True, True], "ran": [], "scripts": 0}
-
-
-def test_passNextKeyThroughLetsABoundGestureThrough(tmp_path: Path):
-	done, value = run(
-		tmp_path,
-		SEAM,
-		"""
-		keyboardHandler.passNextKeyThrough()
-		passed = [press(INSERT), press(T), release(T), release(INSERT)]
-		drain()
-		throughCount = keyboardHandler.passKeyThroughCount
-		again = [press(INSERT), press(T), release(T), release(INSERT)]
-		drain()
-		result = {"passed": passed, "count": throughCount, "again": again, "ran": len(ran)}
-		keyboardHandler.terminate()
-		""",
-		objects=True,
-	)
-	done.assertClean()
-	assert value == {"passed": [True, True, True, True], "count": -1, "again": [False] * 4, "ran": 1}
-
-
-#: Keys whose gestures need the live keyboard while they are pressed: (keys, what is missing).
-SEAM_GAPS = {
-	# The laptop layout's NVDA+[ and its other punctuation bindings: [ has no name of its own.
-	"NVDA+[": ((INSERT, (0xDB, 0x1A, False)), "keyboard layout lookup"),
-	# Say all on the desktop layout: the numpad operators read whether num lock is on.
-	"numpadPlus": (((0x6B, 0x4E, False),), "keyboard state"),
-}
-
-
-@pytest.mark.parametrize("gesture", SEAM_GAPS)
-def test_seamGapsNeedTheLiveKeyboard(tmp_path: Path, gesture: str):
-	keys, missing = SEAM_GAPS[gesture]
-	done, value = run(
-		tmp_path,
-		SEAM,
-		f"""
-		keys = {keys!r}
-		passed = [press(key) for key in keys] + [release(key) for key in reversed(keys)]
-		result = {{"passed": passed, "scripts": drain().count("_queueScriptCallback")}}
-		keyboardHandler.terminate()
-		""",
-		objects=True,
-	)
-	# keyboardHandler logs the failure and lets the key through, as it does for any error on a press.
-	done.assertClean(ignoring={"noLinuxImplementation", "logErrors"})
-	assert done.noLinuxImplementation == [missing]
-	assert done.logErrors == ["ERROR: internal_keyDownEvent"]
-	assert value["scripts"] == 0
-	assert value["passed"][len(keys) - 1] is True
 
 
 def test_captureLayerAnswersCompleteTheSeam(tmp_path: Path):
