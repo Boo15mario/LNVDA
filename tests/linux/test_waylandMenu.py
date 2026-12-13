@@ -1,12 +1,12 @@
-"""NVDA's menu on a Wayland display, opened as a window of its own, and on an X display as before.
+"""NVDA's menu on a Wayland display, opened as a window of its own.
 
 Under each of the rig's compositors Linda runs natively beside the GTK 4 key probe, with a global plugin
 of the test's own that opens the menu as NVDA+N does, since the key route on Wayland is not this file's,
 and records what NVDA's handlers see. Keys go to the focused window through the rig's virtual keyboard,
 and an AT-SPI listener of the test's own records which process each activated window belongs to.
 
-tests/linux/wayland-gate SCRATCH runs this file under Mutter and sway, with and without Xwayland; in the
-X rig only the X test runs:
+tests/linux/wayland-gate SCRATCH runs this file under Mutter and sway; test_ownGui holds the X
+display's menu:
 
 nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_waylandMenu.py
 """
@@ -22,7 +22,6 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-import desktopSession
 import harness
 import pytest
 
@@ -38,8 +37,6 @@ ACTIVATION_BOUND = 1.0
 MENU_TITLE = "Linda"
 #: Seconds to wait for anything more after what a step expects.
 SETTLE = 0.4
-#: The start of the warning logged when GDK's display is not of the session's kind.
-DISAGREEMENT = "GDK opened a display of kind"
 #: Typed into the probe, and never to be found in Linda's log.
 MARKER = "kqzmxjwv"
 GTK = ("gtkFixture", "Fixture window")
@@ -598,66 +595,3 @@ def test_menuWindowClosedWithinASecondLeavesNoWarning(session: WaylandSession) -
 	linda.stop()
 	lines = [line for line in linda.launch.text("nvda.log").splitlines() if "has no handler with id" in line]
 	assert not lines, lines
-
-
-@pytest.mark.rigSession("x11")
-def test_onXTheTrayMenuIsTheGtkPopupAndHandlersSeeTheSame(tmp_path: Path) -> None:
-	"""Experiment E23 on X: the menu is wx's popup, and the settings handler runs inside PopupMenu."""
-	with desktopSession.DesktopSession(tmp_path / "desktop") as desktop:
-		app = desktop.startApp(desktop.fixture(GTK[0]), title=GTK[1])
-		assert app.stdout.readline() == "ready\n"
-		desktopSession.activate(GTK[1])
-		linda = Linda(tmp_path / "linda")
-		try:
-			assert linda.ready["displayKind"] == "x11"
-			assert not linda.ready["keptGtk"], linda.ready
-			linda.waitForState(lambda state: (state["focus"] or {}).get("processID") == app.pid)
-			mark = len(linda.spoken())
-			desktop.press("Insert+n")
-			popup = linda.waitFor("popupMenu")
-			assert popup["displayKind"] == "x11"
-			linda.expect("Preferences sub Menu P 1 of 9", since=mark)
-			mark = len(linda.spoken())
-			desktop.press("Return")
-			linda.expect("Settings... S 1 of 4", since=mark)
-			desktop.press("Return")
-			handler = linda.waitFor("settingsHandler", since=popup["t"])
-			assert handler["menuOpen"] and handler["prevFocusIsFocusAtMenu"], handler
-			assert handler["prevFocus"]["processID"] == app.pid, handler
-			returned = linda.waitFor("popupReturned", since=popup["t"])
-			assert returned["t"] >= handler["t"]
-			linda.expect("Linda Settings: General (normal configuration) dialog", since=mark)
-			assert not linda.records("presentAgain")
-			assert DISAGREEMENT not in linda.launch.text("nvda.log")
-		finally:
-			linda.stop()
-
-
-@pytest.mark.rigSession("x11")
-def test_displayOfAnotherKindThanTheSessionIsLoggedOnceAndFollowed(tmp_path: Path) -> None:
-	"""A session forced to Wayland whose GDK opened the rig's X display: NVDA's windows follow GDK."""
-	with desktopSession.DesktopSession(tmp_path / "desktop") as desktop:
-		app = desktop.startApp(desktop.fixture(GTK[0]), title=GTK[1])
-		assert app.stdout.readline() == "ready\n"
-		desktopSession.activate(GTK[1])
-		linda = Linda(tmp_path / "linda", env={"LINDA_SESSION_TYPE": "wayland"})
-		try:
-			assert linda.ready["displayKind"] == "x11"
-			# What is done for a Wayland display follows the display, not the session.
-			assert not linda.ready["keptGtk"], linda.ready
-			lines = [line for line in linda.launch.text("nvda.log").splitlines() if DISAGREEMENT in line]
-			assert lines == [
-				(
-					"GDK opened a display of kind x11 in a session of kind wayland; NVDA's own windows are shown "
-					"for the display. The session is wayland by rule 1: LINDA_SESSION_TYPE is wayland"
-				),
-			], lines
-			linda.waitForState(lambda state: (state["focus"] or {}).get("processID") == app.pid)
-			mark = len(linda.spoken())
-			popup = linda.command("menu")
-			linda.expect("Preferences sub Menu P 1 of 9", since=mark)
-			assert linda.waitFor("popupMenu", since=popup)["displayKind"] == "x11"
-			desktop.press("Escape")
-			linda.waitFor("popupReturned", since=popup)
-		finally:
-			linda.stop()
