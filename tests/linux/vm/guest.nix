@@ -56,8 +56,6 @@
 
   environment.systemPackages = [
     tools
-    pkgs.xdotool
-    pkgs.xinput
     pkgs.xprop
   ];
 
