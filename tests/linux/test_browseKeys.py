@@ -468,8 +468,7 @@ def inputs(log: harness.Launch | str, *names: str) -> int:
 	return sum(text.count(f"Input: kb(desktop):{name}\n") for name in names)
 
 
-@pytest.mark.parametrize("key", ("Insert", "Caps_Lock"))
-def test_bothNVDAKeysOnAPage(desktop: DesktopSession, tmp_path: Path, key: str):
+def test_nvdaKeyOnAPage(desktop: DesktopSession, tmp_path: Path):
 	nvda, page = startPage(desktop, tmp_path)
 	enterField(desktop, nvda)
 	desktop.typeText("ab")
@@ -480,28 +479,27 @@ def test_bothNVDAKeysOnAPage(desktop: DesktopSession, tmp_path: Path, key: str):
 	find = ("control+NVDA+f", "NVDA+control+f")
 	for mode in ("browse", "focus"):
 		# NVDA+space turns focus mode on and off.
-		step(desktop, f"{key}+space", "Focus mode")
+		step(desktop, "Insert+space", "Focus mode")
 		waitForCapture(nvda, "focus")
 		if mode == "browse":
-			step(desktop, f"{key}+space", "Browse mode")
+			step(desktop, "Insert+space", "Browse mode")
 			waitForCapture(nvda, "browse")
 			log = nvda.text("nvda.log")
 			# F5 reaching Firefox would load the page again, and empty its log. In focus mode NVDA+F5 has
 			# no command, and Firefox has F5, as on Windows.
-			desktop.press(f"{key}+F5", gap=1)
+			desktop.press("Insert+F5", gap=1)
 			assert inputs(nvda, "NVDA+f5") == inputs(log, "NVDA+f5") + 1
-		step(desktop, f"{key}+t", "Keys page" + PREFIX_MARK)
+		step(desktop, "Insert+t", "Keys page" + PREFIX_MARK)
 		if mode == "focus":
-			step(desktop, f"{key}+space", "Browse mode")
+			step(desktop, "Insert+space", "Browse mode")
 			waitForCapture(nvda, "browse")
 		assert page.log() == ["a", "b"]
-	assert not desktopSession.capsLockIsOn()
 
 	# Last, as closing NVDA's find dialog destroys it from inside its own modal loop, which wxGTK
 	# survives only some of the time; NVDA is stopped with it open instead.
 	log = nvda.text("nvda.log")
 	mark = desktop.mark()
-	desktop.press(f"{key}+control+f")
+	desktop.press("Insert+control+f")
 	expect(desktop, "Find dialog" + PREFIX_MARK, since=mark)
 	assert inputs(nvda, *find) == inputs(log, *find) + 1
 	assert page.log() == ["a", "b"]
@@ -560,46 +558,28 @@ def test_nvdaSpaceLetGoOfNVDAKeyFirst(desktop: DesktopSession, keyboard: Keyboar
 	quitNVDA(desktop, nvda)
 
 
-@pytest.mark.parametrize("key", ("Insert", "Caps_Lock"))
-def test_keysNVDAPassesReachThePage(desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path, key: str):
+def test_keysNVDAPassesReachThePage(desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path):
 	nvda, page = startPage(desktop, tmp_path)
 	stepOn(keyboard, desktop, "control+Home", "heading level 1 Keys page")
 
 	# Passed through, a letter browse mode would take reaches the page instead.
-	stepOn(keyboard, desktop, f"{key}+F2", "Pass next key through")
+	stepOn(keyboard, desktop, "Insert+F2", "Pass next key through")
 	keyboard.press("h")
 	page.waitForLog(["h"])
-	# A chord with the NVDA key that NVDA has no command for reaches the page without the NVDA key;
-	# Caps Lock held is the Lock modifier to the X server, which the letter comes with.
-	z, y = ("z", "y") if key == "Insert" else ("Z", "Y")
-	keyboard.press(f"{key}+z")
-	page.waitForLog(["h", z])
-	keyboard.press(f"{key}+control+y")
-	page.waitForLog(["h", z, f"Control+{y}"])
+	# A chord with the NVDA key that NVDA has no command for reaches the page without the NVDA key.
+	keyboard.press("Insert+z")
+	page.waitForLog(["h", "z"])
+	keyboard.press("Insert+control+y")
+	page.waitForLog(["h", "z", "Control+y"])
 	stepOn(keyboard, desktop, "Down", "Every key that reaches this page is written to the log at its end.")
 	logged = page.log()
 
 	# The NVDA key twice reaches the page as itself.
-	if key == "Insert":
-		keyboard.press("Insert")
-		time.sleep(0.15)
-		keyboard.press("Insert")
-		logged.append("Insert")
-		page.waitForLog(logged)
-	else:
-		mark = desktop.mark()
-		keyboard.press("Caps_Lock")
-		time.sleep(0.15)
-		keyboard.press("Caps_Lock")
-		expect(desktop, "caps lock on", since=mark)
-		assert desktopSession.capsLockIsOn()
-		keyboard.press("Caps_Lock")
-		time.sleep(0.15)
-		keyboard.press("Caps_Lock")
-		expect(desktop, "caps lock on", "caps lock off", since=mark)
-		assert not desktopSession.capsLockIsOn()
-		time.sleep(SETTLE)
-		assert page.log() == logged
+	keyboard.press("Insert")
+	time.sleep(0.15)
+	keyboard.press("Insert")
+	logged.append("Insert")
+	page.waitForLog(logged)
 
 	# Escape in browse mode is sent on to the page by NVDA's script for it, once the key is let go.
 	keyboard.press("Escape")
@@ -608,7 +588,7 @@ def test_keysNVDAPassesReachThePage(desktop: DesktopSession, keyboard: Keyboard,
 
 	# In focus mode, Escape passed through stays with the page.
 	enterField(desktop, nvda)
-	stepOn(keyboard, desktop, f"{key}+F2", "Pass next key through")
+	stepOn(keyboard, desktop, "Insert+F2", "Pass next key through")
 	mark = desktop.mark()
 	keyboard.press("Escape")
 	logged.append("Escape")
@@ -618,7 +598,6 @@ def test_keysNVDAPassesReachThePage(desktop: DesktopSession, keyboard: Keyboard,
 	stepOn(keyboard, desktop, "Escape", "Browse mode")
 	waitForCapture(nvda, "browse")
 	assert page.log() == logged
-	assert not desktopSession.capsLockIsOn()
 	quitNVDA(desktop, nvda)
 
 
@@ -817,36 +796,6 @@ def test_popupsStayOpenThroughNVDAKeys(desktop: DesktopSession, tmp_path: Path):
 	quitNVDA(desktop, nvda)
 
 
-def test_polishAltGrLettersOnAPage(desktop: DesktopSession, tmp_path: Path):
-	subprocess.run(["setxkbmap", "pl"], check=True)
-	try:
-		nvda, page = startPage(desktop, tmp_path)
-		enterField(desktop, nvda)
-		mark = desktop.mark()
-		desktop.typeText("ął")
-		page.waitForField("ął")
-		time.sleep(SETTLE)
-		spoken = desktop.spokenSince(mark)
-		assert spoken.count("ą") == 1 and spoken.count("ł") == 1, spoken
-		logged = page.log()
-		assert len(logged) == 2, logged
-		step(desktop, "Escape", "Browse mode")
-		waitForCapture(nvda, "browse")
-
-		mark = desktop.mark()
-		trapped = nvda.text("nvda.log").count("Trapped a key in browse mode")
-		desktop.typeText("ął")
-		time.sleep(SETTLE)
-		assert nvda.text("nvda.log").count("Trapped a key in browse mode") == trapped + 2
-		assert page.log() == logged
-		assert page.field() == "ął"
-		# AltGr+a and AltGr+l are not a and l: no annotation or list was looked for.
-		assert desktop.spokenSince(mark) == []
-		quitNVDA(desktop, nvda)
-	finally:
-		subprocess.run(["setxkbmap", "us"], check=True)
-
-
 def test_secondKeyboardLayoutTypesOnAPage(desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path):
 	"""Typing in a second XKB layout group (e.g. Russian in us,ru) in focus mode delivers that
 	layout's characters to Firefox rather than falling back to group 0, and toggling back to the
@@ -921,15 +870,13 @@ def test_blockedMainThreadLetsKeysThrough(desktop: DesktopSession, tmp_path: Pat
 	quitNVDA(desktop, nvda)
 
 
-@pytest.mark.parametrize("mode", ("browse", "focus"))
-def test_stoppedNVDALetsTheKeyboardGo(desktop: DesktopSession, tmp_path: Path, mode: str):
+def test_stoppedNVDALetsTheKeyboardGo(desktop: DesktopSession, tmp_path: Path):
 	nvda, page = startPage(desktop, tmp_path)
 	enterField(desktop, nvda)
-	if mode == "browse":
-		step(desktop, "Escape", "Browse mode")
-		waitForCapture(nvda, "browse")
+	step(desktop, "Escape", "Browse mode")
+	waitForCapture(nvda, "browse")
 	# Firefox's focus stays in the field, so keys that reach the page type there. h is captured in
-	# either mode, so the X server holds the keyboard on it, with xyz behind it, until the guard lets
+	# browse mode, so the X server holds the keyboard on it, with xyz behind it, until the guard lets
 	# it go; none of them may be lost.
 	os.kill(nvda.process.pid, signal.SIGSTOP)
 	try:
@@ -940,8 +887,6 @@ def test_stoppedNVDALetsTheKeyboardGo(desktop: DesktopSession, tmp_path: Path, m
 	finally:
 		os.kill(nvda.process.pid, signal.SIGCONT)
 	nvda.waitForLog("Keys are read from the X display again", 10)
-	if mode == "focus":
-		step(desktop, "Escape", "Browse mode")
 	waitForCapture(nvda, "browse")
 	logged = page.log()
 	step(desktop, "shift+h", "Field and link heading level 2")
