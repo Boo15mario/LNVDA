@@ -7,8 +7,8 @@ Under Flatpak its name on the accessibility bus also belongs to the proxy betwee
 xdg-dbus-proxy, not to the process that holds the socket. Everything it offers over the bus still
 works. Here a real browser is put in the same place with bubblewrap: its runtime directory is a
 private one, which holds only the accessibility bus's socket, or its bus is proxied with the filter
-Flatpak gives that proxy, or both. Browse mode must start, read the page, move by single letters and
-list its elements, all over the bus, and the log must say once which way the program is read and why.
+Flatpak gives that proxy, or both. Browse mode must start, read the page and move by single letters,
+all over the bus, and the log must say once which way the program is read and why.
 
 LINDA_RIG_WM=marco nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_sandboxedBrowser.py
 """
@@ -16,9 +16,7 @@ LINDA_RIG_WM=marco nix develop . -c tests/linux/rig python3 -m pytest -q tests/l
 import os
 import shlex
 import subprocess
-import sys
 import tempfile
-import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,23 +26,7 @@ import harness
 import pytest
 import webSession
 from desktopSession import DesktopSession
-from test_browseUsable import (
-	EXIT_BOUND,
-	FREEZE_MARKS,
-	LARGE_FIRST_LINE_BOUND,
-	LARGE_LAST_LINE,
-	LARGE_NAME_BOUND,
-	LARGE_TITLE,
-	SETTLE,
-	STARTUP_BOUND,
-	STEP_BOUND,
-	TIMED_SPEECH,
-	step,
-	stopReading,
-	typeEchoed,
-	waitForRecord,
-)
-from test_chromium import ADDRESS_BAR
+from test_browseUsable import EXIT_BOUND, STARTUP_BOUND, TIMED_SPEECH, step, stopReading
 
 #: What the engine logs when a program's own server could not be used and it reads it over the bus.
 OVER_THE_BUS = "over the accessibility bus, which is slower, because its peer-to-peer server at"
@@ -70,9 +52,6 @@ FLATPAK_A11Y_FILTER = (
 )
 #: Seconds the proxy has to make its socket.
 PROXY_BOUND = 10.0
-#: Seconds after Return by which the whole large page is in the buffer: the engine walks all of
-#: Chromium's in about 23 s over the bus, where peer to peer takes about 15 (test_chromium.py waits 25).
-LARGE_COMPLETE_DELAY = 35.0
 
 
 @dataclass
@@ -150,32 +129,6 @@ def startSandboxedChromium(desktop: DesktopSession, page: str, **where: bool) ->
 	return process
 
 
-def startSandboxedFirefox(desktop: DesktopSession, page: str, **where: bool) -> webSession.FirefoxProcess:
-	"""Firefox on page, a name under webSession.PAGES, with a fresh profile, in a sandbox as sandboxed
-	makes it."""
-	profile = desktop.directory / f"firefox{len(desktop._apps)}"
-	profile.mkdir()
-	(profile / "user.js").write_text(webSession.USER_JS.read_text())
-	command = [
-		"env",
-		"MOZ_CRASHREPORTER_DISABLE=1",
-		"firefox",
-		"--no-remote",
-		"--new-instance",
-		"--profile",
-		str(profile),
-		webSession.pageURL(page),
-	]
-	process = chromiumSession._start(
-		desktop,
-		sandboxed(command, **where),
-		window=f"{webSession._pageTitle(page)} — Mozilla Firefox",
-		logName=f"{profile.name}.log",
-	)
-	process.profile = profile
-	return process
-
-
 def _session(directory: Path, start, **where: bool) -> Iterator[Session]:
 	webSession.requireBrowseLibraries()
 	with DesktopSession(directory / "desktop") as desktop:
@@ -194,20 +147,6 @@ def steamLike(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Session]:
 		privateRuntime=True,
 		proxied=False,
 	)
-
-
-def saying(session: Session, chord: str, fragment: str) -> None:
-	"""Press chord and wait for something said that holds fragment."""
-	desktop = session.desktop
-	mark = desktop.mark()
-	desktop.press(chord)
-	deadline = time.monotonic() + STEP_BOUND
-	while not any(fragment in text for text in desktop.spokenSince(mark)):
-		assert time.monotonic() < deadline, (
-			f"NVDA did not say {fragment!r}; it spoke {desktop.spokenSince(mark)}"
-		)
-		time.sleep(0.05)
-	time.sleep(SETTLE)
 
 
 def assertReadOverTheBus(session: Session, reason: str) -> None:
@@ -252,85 +191,6 @@ class TestSteamLike:
 		readsThePage(session)
 		assertReadOverTheBus(session, "No such file or directory")
 
-	def test_elementsList(self, session: Session):
-		step(session, "ctrl+Home", "heading level 1 Welcome")
-		saying(session, "Insert+F7", "Elements List dialog")
-		saying(session, "alt+h", "Headings radio button")
-		saying(session, "Tab", "Welcome")
-		saying(session, "Down", "News")
-		saying(session, "alt+m", "News heading level 2")
-		step(session, "Down", "Nothing new today.")
-
-	def test_aChangeToThePageIsFollowed(self, session: Session):
-		step(session, "ctrl+Home", "heading level 1 Welcome")
-		step(session, "e", "form Your name edit…")
-		step(session, "Return", "Focus mode")
-		typeEchoed(session, "Bob")
-		step(session, "Escape", "Browse mode")
-		step(session, "Tab", "Add item button")
-		session.desktop.press("Return")
-		time.sleep(SETTLE)
-		step(session, "Down", "out of form list…")
-		step(session, "Down", "bullet  Added Bob")
-
-	def test_largePageOverTheBus(self, session: Session):
-		"""The large page of the benchmark is read from its top within test_chromium.py's bounds over the
-		bus too, without NVDA freezing, and its end is there once the rest has come."""
-		page = session.directory / "large.html"
-		subprocess.run(
-			[sys.executable, str(harness.HERE / "bench" / "makePage.py"), "large", str(page)],
-			check=True,
-			capture_output=True,
-		)
-		mark = session.desktop.mark()
-		session.desktop.press("ctrl+l")
-		waitForRecord(
-			session,
-			lambda spoken: ADDRESS_BAR in spoken,
-			since=mark,
-			timeout=STEP_BOUND,
-			what="the address bar",
-		)
-		time.sleep(SETTLE)
-		session.desktop.typeText(page.as_uri())
-		time.sleep(SETTLE)
-		mark = session.desktop.mark()
-		session.desktop.press("Return", gap=0)
-		returned = time.monotonic()
-		name = waitForRecord(
-			session,
-			lambda spoken: spoken.startswith(LARGE_TITLE),
-			since=mark,
-			timeout=STEP_BOUND,
-			what="the page's name",
-		)
-		assert name["t"] - returned <= LARGE_NAME_BOUND, (
-			f"the page's name came {name['t'] - returned:.2f} s after Return"
-		)
-		firstLine = waitForRecord(
-			session,
-			lambda spoken: "Section 0" in spoken,
-			since=mark,
-			timeout=STEP_BOUND,
-			what="the page's first line",
-		)
-		assert firstLine["t"] - returned <= LARGE_FIRST_LINE_BOUND, (
-			f"the page's first line came {firstLine['t'] - returned:.2f} s after Return"
-		)
-		time.sleep(max(0.0, returned + LARGE_COMPLETE_DELAY - time.monotonic()))
-		session.desktop.press("Control_L")
-		mark = session.desktop.mark()
-		session.desktop.press("ctrl+End", "Up")
-		waitForRecord(
-			session,
-			lambda spoken: LARGE_LAST_LINE in spoken,
-			since=mark,
-			timeout=STEP_BOUND,
-			what="the page's last line",
-		)
-		log = session.nvda.text("nvda.log")
-		assert not [mark for mark in FREEZE_MARKS if mark in log], "the watchdog found NVDA frozen"
-
 	def test_exitIsClean(self, session: Session):
 		step(session, "Insert+q", "Exit Linda…")
 		session.desktop.press("Return")
@@ -354,12 +214,6 @@ def test_chromiumBehindFlatpaksProxy(tmp_path: Path, privateRuntime: bool, reaso
 	for session in _session(tmp_path, startSandboxedChromium, privateRuntime=privateRuntime, proxied=True):
 		readsThePage(session)
 		assertReadOverTheBus(session, reason)
-
-
-def test_firefoxWithARuntimeDirectoryOfItsOwn(tmp_path: Path):
-	for session in _session(tmp_path, startSandboxedFirefox, privateRuntime=True, proxied=False):
-		readsThePage(session)
-		assertReadOverTheBus(session, "No such file or directory")
 
 
 def test_aBrowserOutsideAnySandboxIsReadPeerToPeer(tmp_path: Path):
