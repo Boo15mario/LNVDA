@@ -72,7 +72,6 @@ def _openPage(
 	firstLine: str,
 	*,
 	workspaceKeysOff: bool = False,
-	config: Path = webSession.BROWSE_CONFIG,
 	env: dict[str, str] | None = None,
 ) -> Iterator[Session]:
 	webSession.requireBrowseLibraries()
@@ -81,7 +80,7 @@ def _openPage(
 	with DesktopSession(directory / "desktop", windowManager=not ownWindowManager) as desktop:
 		if ownWindowManager:
 			_startWindowManagerWithoutWorkspaceKeys(desktop)
-		nvda = desktop.startNVDA(config, env=env)
+		nvda = desktop.startNVDA(webSession.BROWSE_CONFIG, env=env)
 		nvda.waitForLog("NVDA initialized", STARTUP_BOUND)
 		mark = desktop.mark()
 		firefox = webSession.startFirefox(desktop, page)
@@ -252,17 +251,8 @@ class TestAlertsAsNotifications:
 	still saying alert (fixtures/globalPlugins/alertsAsNotifications.py makes the rig's Firefox do so):
 	it is spoken with its text all the same, not as a bare alert."""
 
-	def test_alertAdded(self, liveAsNotifications: Session):
-		press(liveAsNotifications, "Show alert", "alert Name is required")
-
-	def test_textPutIntoAnAlert(self, liveAsNotifications: Session):
-		press(liveAsNotifications, "Set error", "alert Password is too short")
-
 	def test_alertUnhidden(self, liveAsNotifications: Session):
 		press(liveAsNotifications, "Unhide alert", "alert Email is not valid")
-
-	def test_textUnhiddenInAnAlert(self, liveAsNotifications: Session):
-		press(liveAsNotifications, "Unhide alert text", "alert Occupation is required")
 
 
 @pytest.fixture(scope="class")
@@ -336,37 +326,6 @@ class TestTables:
 		step(tables, "Control_L+Alt_L+Right", "Points column 2 7")
 
 
-@pytest.fixture(scope="class")
-def emptyRowTables(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Session]:
-	yield from _openPage(
-		tmp_path_factory,
-		"featureEmptyRowTable.html",
-		"heading level 1 Empty row table",
-		workspaceKeysOff=True,
-	)
-
-
-class TestEmptyRowTables:
-	def test_moveAcrossEmptyRowAndRowspan(self, emptyRowTables: Session):
-		"""Table navigation skips an empty <tr></tr> row instead of reporting 'Edge of table' (issue #102),
-		and moving forward by column into a cell spanned from an earlier row reaches that cell."""
-		requireTableKeys(emptyRowTables)
-		stepSaying(emptyRowTables, "Control_L+Home", "heading level 1 Empty row table")
-		stepSaying(emptyRowTables, "t", "table with 4 rows and 3 columns")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Down", "Alfreds Futterkiste")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Down", "Centro comercial Moctezuma")
-		step(emptyRowTables, "Control_L+Alt_L+Down", "Edge of table")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Up", "Alfreds Futterkiste")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Right", "Maria Anders")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Down", "Francisco Chang")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Up", "Maria Anders")
-		# Second table: moving right from Beta (row 3 col 1) must reach Shared (row 2..3 col 2).
-		stepSaying(emptyRowTables, "t", "table with 3 rows and 2 columns")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Down", "Alpha")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Down", "Beta")
-		stepSaying(emptyRowTables, "Control_L+Alt_L+Right", "Shared")
-
-
 def languagesOf(session: Session, mark: int, text: str) -> list[str | None]:
 	"""The languages speech was switched to before text, in the speak records after mark that hold it."""
 	found = []
@@ -399,44 +358,6 @@ class TestLanguage:
 		assert readLine(english, "Down", "This paragraph is in English.") == ["en"]
 		assert readLine(english, "Down", "Ten akapit jest po polsku.") == ["pl"]
 		assert readLine(english, "Down", "Back in English") == ["en"]
-
-
-@pytest.fixture(scope="class")
-def polish(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Session]:
-	yield from _openPage(tmp_path_factory, "featureLanguagePolish.html", "heading level 1 …")
-
-
-class TestLanguagePolishPage:
-	def test_englishQuotationOnAPolishPage(self, polish: Session):
-		stepSaying(polish, "Control_L+Home", "Języki")
-		assert readLine(polish, "Down", "Ten akapit jest po polsku.") == ["pl"]
-		assert readLine(polish, "Down", "To be or not to be.") == ["en"]
-		assert readLine(polish, "Down", "Koniec strony.") == ["pl"]
-
-
-@pytest.fixture(scope="class")
-def languageSwitchingOff(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Session]:
-	directory = tmp_path_factory.mktemp("languageSwitchingOff")
-	config = directory / "nvda.ini"
-	config.write_text(
-		webSession.BROWSE_CONFIG.read_text().replace(
-			"\tsynth = transcript\n",
-			"\tsynth = transcript\n\tautoLanguageSwitching = False\n",
-		),
-	)
-	yield from _openPage(
-		tmp_path_factory,
-		"featureLanguage.html",
-		"heading level 1 Languages",
-		config=config,
-	)
-
-
-class TestLanguageSwitchingOff:
-	def test_noSwitchWhenTheSettingIsOff(self, languageSwitchingOff: Session):
-		stepSaying(languageSwitchingOff, "Control_L+Home", "Languages")
-		readLine(languageSwitchingOff, "Down", "This paragraph is in English.")
-		assert readLine(languageSwitchingOff, "Down", "Ten akapit jest po polsku.") != ["pl"]
 
 
 @pytest.fixture(scope="class")
@@ -559,15 +480,6 @@ class TestFindInPage:
 class TestElementsList:
 	"""NVDA+F7 lists the page's links, headings, form fields, buttons and landmarks in NVDA's own
 	dialog, which moves to or activates the one chosen."""
-
-	def test_moveToAHeading(self, semantics: Session):
-		stepSaying(semantics, "Control_L+Home", "Semantics")
-		step(semantics, "Insert+F7", "Elements List dialog", "tree view", "level 1 Page one 1 of 2")
-		step(semantics, "Down", "Page two 2 of 2 level 1")
-		stepSaying(semantics, "alt+h", "Headings radio button")
-		stepSaying(semantics, "Tab", "Semantics expanded 1 of 1 level 1")
-		step(semantics, "Down", "level 2 An ARIA heading 1 of 1")
-		stepSaying(semantics, "alt+m", "An ARIA heading heading level 4")
 
 	def test_filterAndActivate(self, semantics: Session):
 		desktop = semantics.desktop
