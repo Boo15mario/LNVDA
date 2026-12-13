@@ -14,7 +14,7 @@ import time
 
 import desktopSession
 import harness
-from desktopSession import DesktopSession, step
+from desktopSession import DesktopSession, assertExitedCleanly, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: The transcript synth takes 10 ms a character, so that reading takes long enough to be cut short.
@@ -52,11 +52,6 @@ def assertOnceAndTogether(spoken: list[str], first: str, second: str) -> None:
 	"""first and second were each spoken once, second straight after first."""
 	assert spoken.count(first) == 1 and spoken.count(second) == 1, spoken
 	assert spoken.index(second) == spoken.index(first) + 1, spoken
-
-
-def assertExitedCleanly(nvda: harness.Launch) -> None:
-	assert nvda.process.returncode == 0, nvda.describe()
-	nvda.assertClean(logNames=("nvda.log",))
 
 
 def test_usableSession(desktop: DesktopSession):

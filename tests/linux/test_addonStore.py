@@ -20,7 +20,7 @@ from pathlib import Path
 import desktopSession
 import harness
 import pytest
-from desktopSession import DesktopSession, step
+from desktopSession import DesktopSession, assertExitedCleanly, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 STARTUP_BOUND = 60.0
@@ -317,11 +317,6 @@ def openStoreCategory(desktop: DesktopSession) -> None:
 
 def savedConfig(nvda: harness.Launch) -> str:
 	return (nvda.directory / "config" / "nvda.ini").read_text(encoding="utf-8")
-
-
-def assertExitedCleanly(nvda: harness.Launch) -> None:
-	assert nvda.process.returncode == 0, nvda.describe()
-	nvda.assertClean(logNames=("nvda.log",))
 
 
 def test_offTheStoreIsAskedNothingAndTheWindowManagesInstalledAddOns(

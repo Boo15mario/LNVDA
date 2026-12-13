@@ -15,7 +15,7 @@ from pathlib import Path
 import desktopSession
 import harness
 import pytest
-from desktopSession import DesktopSession, step
+from desktopSession import DesktopSession, assertExitedCleanly, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
@@ -100,11 +100,6 @@ def heardFromTheNewCopy(desktop: DesktopSession, mark: int, text: str) -> None:
 	while text not in desktop.spokenSince(mark):
 		assert time.monotonic() < deadline, f"the new copy did not say {text!r}\n{desktop.nvda.describe()}"
 		time.sleep(0.05)
-
-
-def assertExitedCleanly(nvda: harness.Launch, *logNames: str) -> None:
-	assert nvda.process.returncode == 0, nvda.describe()
-	nvda.assertClean(logNames=logNames or ("nvda.log",))
 
 
 def test_addonStoreWarningClosesAndTheStoreIsReadAndCloses(desktop: DesktopSession, tmp_path: Path):
