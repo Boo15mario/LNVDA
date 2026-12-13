@@ -19,7 +19,7 @@ import harness
 import keysPage as browseKeys
 import pytest
 import webSession
-from test_sandboxedBrowser import sandboxed
+from containerSandbox import sandboxed
 from waylandSession import (
 	USABLE_WALK,
 	WaylandLinda,
