@@ -2,8 +2,7 @@
 the Wayland route: each letter is Linda's and never reaches the compositor, the whole page is in the
 buffer, and in focus mode what is typed reaches the page and is echoed, with the marker absent from
 Linda's log. Experiment E18 is here too: Chromium and Electron are on the accessibility desktop and read
-whole with no process named orca, and how far a character's window coordinates sit from its paragraph's
-is printed, for results/E18.md.
+whole with no process named orca.
 
 Under Mutter and sway, each with and without Xwayland, through tests/linux/wayland-gate SCRATCH, or one
 of them:
@@ -17,7 +16,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import chromiumSession
-import desktopSession
 import harness
 import keysPage as browseKeys
 import pytest
@@ -61,8 +59,6 @@ PROGRAMS = {
 	"chromium": (USABLE_WALK, "e", "Your name edit"),
 	"electron": (CHAT_WALK, "e", "main landmark form Message general edit"),
 }
-#: The paragraph whose window coordinates are compared with those of its first character.
-PARAGRAPH = "This page tests browse mode."
 
 
 def sessionName() -> str:
@@ -142,30 +138,6 @@ def lettersKept(session: WaylandLinda, walk: tuple[tuple[str, str], ...]) -> Non
 			)
 
 
-def windowCoordinates() -> dict[str, tuple[int, int, int, int]] | None:
-	"""The window coordinates, x, y, width and height, of the document, the paragraph and the paragraph's first
-	character, read from this process over the accessibility bus, or None if the paragraph cannot be
-	found."""
-	Atspi = desktopSession._atspi()
-	desktop = Atspi.get_desktop(0)
-	desktop.clear_cache()
-	for index in range(desktop.get_child_count()):
-		app = desktop.get_child_at_index(index)
-		if app is None:
-			continue
-		for document in browseKeys._matches(Atspi, app, Atspi.Role.DOCUMENT_WEB):
-			for paragraph in browseKeys._matches(Atspi, document, Atspi.Role.PARAGRAPH):
-				if not Atspi.Text.get_text(paragraph, 0, -1).startswith(PARAGRAPH):
-					continue
-				found = {
-					"document": Atspi.Component.get_extents(document, Atspi.CoordType.WINDOW),
-					"paragraph": Atspi.Component.get_extents(paragraph, Atspi.CoordType.WINDOW),
-					"character": Atspi.Text.get_character_extents(paragraph, 0, Atspi.CoordType.WINDOW),
-				}
-				return {name: (box.x, box.y, box.width, box.height) for name, box in found.items()}
-	return None
-
-
 @pytest.mark.parametrize("program", list(PROGRAMS))
 def test_browseLettersAreLindasAndTheWholePageIsRead(session: WaylandLinda, tmp_path: Path, program: str):
 	walk, toField, field = PROGRAMS[program]
@@ -176,8 +148,6 @@ def test_browseLettersAreLindasAndTheWholePageIsRead(session: WaylandLinda, tmp_
 		assert processNamed("orca") == []
 	waitForTheWholePage(session, walk[0])
 	lettersKept(session, walk)
-	if program != "electron":
-		print(f"{sessionName()}: {program}'s window coordinates: {windowCoordinates()}")
 	# The text field, in focus mode: what is typed reaches the program, and each letter is echoed.
 	lettersKept(session, (walk[0], (toField, field)))
 	session.step("Return", "Focus mode")
