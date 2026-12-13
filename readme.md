@@ -554,7 +554,7 @@ When you report a problem, say which distribution and desktop you use and attach
 `nix build` builds the package. `nix develop` provides the development dependencies. You can also
 use your distribution's development tools and Python 3.13 or newer. Activate a virtual environment
 before `meson setup` so Meson selects its interpreter, or name one with `-Dpython=PATH`; the installed
-`linda` command runs the same interpreter. `nix develop .#python314` is the dev shell on Python 3.14. For testing with uv, include the `linux-tests`
+`linda` command runs the same interpreter. `nix develop .#python314` and `nix develop .#python315` are the dev shells on Python 3.14 and 3.15. For testing with uv, include the `linux-tests`
 and `unit-tests` dependency groups.
 
 After configuring a build directory, these commands build Linda, launch it, and run the named test groups.
@@ -581,7 +581,7 @@ The package itself is built by a Meson build, which a distribution can use too.
 `meson setup`, `meson compile` and `meson install` install the `linda` command, NVDA's Python tree under `share/linda`, the three native libraries under `lib/linda` and linda-keyd under `libexec/linda`, a desktop entry, the software centre's metadata, manual pages and the licence.
 With the option `keyd_service` it also installs what runs linda-keyd as a system service: its systemd unit, its system user, the loading of the uinput module and its polkit action.
 The build needs Python 3.13 or newer with the modules Linda imports, cargo, a C++ compiler, PipeWire, AT-SPI, ICU and liblouis with its Python bindings, and the Unicode CLDR's annotations, as Debian's unicode-cldr-core, Fedora's cldr-emoji-annotation or Arch's unicode-cldr installs them.
-Linda's tests are run on Python 3.13 and 3.14.
+Linda's tests are run on Python 3.13 and 3.14, and in part on 3.15, where PyQt6 does not build yet.
 It generates NVDA's CLDR symbol dictionaries from the annotations, or, with the option `cldr_data` naming a copy of NV Access's nvda-cldr data, copies the ones NVDA ships.
 Without other options it speaks with the distribution's own eSpeak NG, which has not been tested yet; the flake uses the eSpeak NG that NVDA pins.
 `meson setup` names each module the interpreter lacks, and warns, without stopping, of those Linda can do without, naming what is lost: BRLTTY's Python bindings (`brlapi`), MathCAT (`libmathcat_py`), `fast_diff_match_patch`, `fuzzysearch`, `bleak` and `pywayland`.
