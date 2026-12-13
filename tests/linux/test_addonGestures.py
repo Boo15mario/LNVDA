@@ -342,9 +342,9 @@ keyboard.close()
 @pytest.mark.parametrize("route", ("x11", "auto"))
 def test_boundKeyFollowsTheFocusAndThePageKeepsItsKeys(tmp_path: Path, route: str):
 	"""With F12 bound, the page's keys stay grabbed on its window while the focus is away, so that the
-	first key typed after Alt+Tab back is still browse mode's, as test_kernelKeysReview's
-	test_firstKeyBackInADocumentIsBrowseModes has it with nothing bound; and F12 is NVDA's in the other
-	window, where x is that window's alone, never waiting for NVDA."""
+	first key typed after Alt+Tab back is still browse mode's, as test_kernelKeysFaults'
+	test_firstKeyBackInADocumentIsBrowseModesBeforeNVDAReadsTheFocus has it with nothing bound; and F12
+	is NVDA's in the other window, where x is that window's alone, never waiting for NVDA."""
 	value = runKernelChild(tmp_path, f"ROUTE = {route!r}\n" + BOUND_AWAY_CHILD)
 	assert value["kernel"] == (route == "auto")
 	assert value["away"] == [["other", 45]], f"on the {route} route the other window had {value['away']}"

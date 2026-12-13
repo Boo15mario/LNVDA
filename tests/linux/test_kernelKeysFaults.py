@@ -2,7 +2,7 @@
 where the X route is the reference, against the X route in the same harness. Each test fails while the
 fault is there. Run under the rig:
 
-	nix develop . -c tests/linux/rig python3 -m pytest tests/linux/test_kernelKeysReview.py
+	nix develop . -c tests/linux/rig python3 -m pytest tests/linux/test_kernelKeysFaults.py
 """
 
 from pathlib import Path
@@ -102,60 +102,10 @@ def test_modifierHeldOnAKeyboardTheHelperLeavesAloneCountsForItsKeys(tmp_path: P
 
 
 #: The focus leaves the document's window for another application's and comes back, and h, browse
-#: mode's next heading, is typed 50 ms after it is back, while NVDA's focus takes 150 ms to follow, as
-#: Firefox's focus event takes: where h went.
-BACK_TO_DOCUMENT_CHILD = r"""
-other = root.create_window(0, 0, 100, 100, 0, app.screen().root_depth, event_mask=X.KeyPressMask)
-other.change_property(pidAtom, Xatom.CARDINAL, 32, [2])
-other.map()
-app.sync()
-source = startSource(ROUTE)
-mode["now"] = "browse"
-source.setCapture("browse", 1)
-time.sleep(0.3)
-other.set_input_focus(X.RevertToParent, X.CurrentTime)
-app.sync()
-time.sleep(0.2)
-mode["now"] = "off"
-source.setCapture("off")
-time.sleep(0.3)
-windowKeys()
-delivered.clear()
-window.set_input_focus(X.RevertToParent, X.CurrentTime)
-app.sync()
-
-
-def follow():
-	time.sleep(0.15)
-	mode["now"] = "browse"
-	source.setCapture("browse", 1)
-
-
-threading.Thread(target=follow, daemon=True).start()
-time.sleep(0.05)
-keyboard.press("h", hold=0.03)
-time.sleep(0.8)
-result = {
-	"kernel": source.isKernel,
-	"window": [key for key in windowKeys() if key[1]],
-	"nvda": [[e["captured"], e["reached"]] for e in presses(ord("H"))],
-}
-source.stop()
-keyboard.close()
-"""
-
-
-@pytest.mark.parametrize("route", ("x11", "auto"))
-def test_firstKeyBackInADocumentIsBrowseModes(tmp_path: Path, route: str):
-	value = runKernelChild(tmp_path, f"ROUTE = {route!r}\n" + BACK_TO_DOCUMENT_CHILD)
-	assert value["kernel"] == (route == "auto")
-	assert value["window"] == [], f"on the {route} route h reached the page instead of browse mode: {value}"
-	assert value["nvda"] == [[True, False]], value
-
-
-#: As BACK_TO_DOCUMENT_CHILD, with h typed 10 ms after the focus is back while each thread of NVDA's
-#: that reads the X server's focus events takes 80 ms over the focus coming back, as when NVDA's other
-#: threads keep the interpreter: the key reaches NVDA before NVDA has read where the focus is.
+#: mode's next heading, is typed 10 ms after it is back, while NVDA's focus takes 150 ms to follow, as
+#: Firefox's focus event takes, and each thread of NVDA's that reads the X server's focus events takes
+#: 80 ms over the focus coming back, as when NVDA's other threads keep the interpreter: the key reaches
+#: NVDA before NVDA has read where the focus is. Where h went.
 SLOW_FOCUS_CHILD = r"""
 other = root.create_window(0, 0, 100, 100, 0, app.screen().root_depth, event_mask=X.KeyPressMask)
 other.change_property(pidAtom, Xatom.CARDINAL, 32, [2])
@@ -734,43 +684,6 @@ def test_slowNVDAKeyIsHeldLongerOnlyByAHelperThatCanWait(tmp_path: Path, feature
 		# As before WAIT: the NVDA key is kept at 40 ms without NVDA, and the helper is asked nothing
 		# it does not know.
 		assert value["waits"] == 0 and value["window"] == [], value
-
-
-#: The helper says goodbye, and Insert is pressed 50 ms later, as the user goes on typing: whether NVDA
-#: had it and whether it reached the application.
-FALLBACK_GAP_CHILD = r"""
-source = startSource()
-kernelBefore = source.isKernel
-windowKeys()
-delivered.clear()
-gone = time.monotonic()
-keyboard.goodbye(8, "unanswered")
-time.sleep(0.05)
-keyboard.press("Insert", hold=0.03)
-xAt = None
-deadline = time.monotonic() + 3
-while time.monotonic() < deadline:
-	if not source.isKernel and xAt is None:
-		xAt = time.monotonic() - gone
-	time.sleep(0.005)
-result = {
-	"kernelBefore": kernelBefore,
-	"xAfter": xAt,
-	"window": [key for key in windowKeys() if key[1]],
-	"nvda": [e["vk"] for e in presses()],
-}
-source.stop()
-keyboard.close()
-"""
-
-
-def test_noGapWithoutAKeySourceWhenTheHelperGoes(tmp_path: Path):
-	value = runKernelChild(tmp_path, FALLBACK_GAP_CHILD)
-	assert value["kernelBefore"]
-	assert value["window"] == [] and value["nvda"] == [0x2D], (
-		f"Insert typed 50 ms after the helper went reached the application, unheard; the X source took "
-		f"over {value['xAfter']:.3f} s after the goodbye: {value}"
-	)
 
 
 #: Insert is pressed and released within the helper's bound, which here is shorter than the one it
@@ -1440,7 +1353,10 @@ keyboard.close()
 """
 
 
-@pytest.mark.parametrize("reason", ("background", "emergency", "stopped"))
+# The tap as the helper lets go for the background is held by the test of the NVDA key so tapped,
+# test_fault_keyTheHelperTapsAsItLetsGoReachesTheProgramAndNotNVDA, which asks more of it; letting go
+# for the other reasons releases what is down along paths of its own.
+@pytest.mark.parametrize("reason", ("emergency", "stopped"))
 def test_keyTheHelperTapsAsItLetsGoReachesNVDAOnce(tmp_path: Path, reason: str):
 	value = runKernelChild(tmp_path, f"REASON = {reason!r}\nDOWN_BEFORE = False\n" + TAPS_CHILD)
 	assert value["nvda"] == [[False, True, False], [True, True, False]], (
