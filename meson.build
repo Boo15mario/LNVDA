@@ -253,7 +253,6 @@ if get_option('program')
   optional_modules = {
     'pywayland': 'in a Wayland session keys are read in the layout the desktop\'s settings name, not in the keymap the compositor compiled',
     'brlapi': 'braille displays driven by BRLTTY are not available; BRLTTY\'s Python bindings must be built for this interpreter',
-    'libmathcat_py': 'math is not read with MathCAT; nix/mathcat.nix shows how to build MathCATForPython and its rules',
     'fast_diff_match_patch': 'terminals and other changing text are diffed by line with difflib, whatever the diff algorithm setting',
     'fuzzysearch': 'the add-on store\'s search finds only the text as typed, not near misses',
     'bleak.args.winrt': 'Bluetooth LE braille displays are not available; bleak 1.0 or newer has what Linda uses',

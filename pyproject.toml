@@ -315,8 +315,8 @@ call-non-callable = "ignore"  # 32 errors
 missing-argument = "ignore"  # 23 errors
 not-iterable = "ignore"  # 22 errors
 no-matching-overload = "ignore"  # 18 errors
-# Unresolvable modules: generated COM stubs, optional native deps (brlapi,
-# libmathcat_py), build-generated _buildVersion, and namespace-package quirks.
+# Unresolvable modules: generated COM stubs, optional native deps (brlapi),
+# build-generated _buildVersion, and namespace-package quirks.
 unresolved-import = "ignore"  # 13 errors
 invalid-parameter-default = "ignore"  # 11 errors
 invalid-yield = "ignore"  # 10 errors
