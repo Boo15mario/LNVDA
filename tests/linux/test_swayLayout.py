@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 import harness
-from test_desktopLayout import standIn
+from layoutStandIn import standIn
 
 #: Within which a change must reach onChange while the main thread is kept busy.
 CHANGE_BOUND = 0.1

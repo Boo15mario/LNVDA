@@ -30,7 +30,7 @@ import waylandKeyboard
 from desktopSession import DesktopSession, findField
 from keydStandIn import StandIn
 from keySession import STARTUP_TIMEOUT, configText
-from test_desktopLayout import noSystemBus, standIn
+from layoutStandIn import noSystemBus, standIn
 from waylandSession import (
 	HINT,
 	OWNER_CHILD,
