@@ -18,7 +18,7 @@ from pathlib import Path
 
 import desktopSession
 import harness
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, step
 from mateApps import SESSION_CONFIG, WINDOW_TIMEOUT, makeFolder, startPluma
 
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
@@ -29,14 +29,6 @@ SWITCHER_BOUND = 0.3
 #: Seconds after which a letter starts a new first-letter search rather than adding to the prefix:
 #: NVDAObjects.AtSpi.typeAhead.TIMEOUT, and a little more.
 NEW_SEARCH = 1.2
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	"""Press chord and wait for expected, in order; return the mark taken before the key."""
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
 
 
 def switchWorkspace(desktop: DesktopSession, arrow: str, workspace: str, *expected: str) -> None:

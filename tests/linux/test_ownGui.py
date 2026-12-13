@@ -14,7 +14,7 @@ from pathlib import Path
 
 import desktopSession
 import harness
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, step
 from ownGuiSession import (
 	AT_START,
 	EXIT_BOUND,
@@ -24,7 +24,6 @@ from ownGuiSession import (
 	savedConfig,
 	sessionConfig,
 	start,
-	step,
 	waitForLog,
 )
 

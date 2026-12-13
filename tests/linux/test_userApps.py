@@ -12,7 +12,7 @@ import subprocess
 
 import desktopSession
 import harness
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
@@ -27,14 +27,6 @@ def startWith(desktop: DesktopSession, fixture: str, title: str, *args: str, exp
 	nvda = desktop.startNVDA(SESSION_CONFIG)
 	desktop.expect(*expected, since=0, timeout=STARTUP_BOUND)
 	return app, nvda
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	"""Press chord and wait for expected, in order; return the mark taken before the key."""
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
 
 
 def callOrca(method: str, *args: str, path: str = "/org/gnome/Orca/Service") -> str:

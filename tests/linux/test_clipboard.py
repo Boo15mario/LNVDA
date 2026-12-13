@@ -11,7 +11,7 @@ import time
 
 import desktopSession
 import harness
-from desktopSession import XCLIP_BOUND, DesktopSession, readClipboard
+from desktopSession import XCLIP_BOUND, DesktopSession, readClipboard, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
@@ -44,13 +44,6 @@ def ownClipboard(text: str) -> subprocess.Popen:
 			pass
 		assert time.monotonic() < deadline, "xclip did not take the clipboard"
 		time.sleep(0.05)
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
 
 
 def test_clipboardIsSharedWithOtherPrograms(desktop: DesktopSession):

@@ -22,7 +22,7 @@ import desktopSession
 import harness
 import pytest
 import webSession
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, step
 from Xlib import X, display, error
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
@@ -372,13 +372,6 @@ def start(desktop: DesktopSession, config: Path) -> harness.Launch:
 	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
 	time.sleep(SETTLE)
 	return nvda
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
 
 
 def quit(desktop: DesktopSession, nvda: harness.Launch) -> None:

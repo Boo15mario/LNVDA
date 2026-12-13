@@ -14,7 +14,7 @@ import time
 
 import desktopSession
 import harness
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: The transcript synth takes 10 ms a character, so that reading takes long enough to be cut short.
@@ -40,14 +40,6 @@ def startSession(desktop: DesktopSession, *apps: tuple[str, str]) -> harness.Lau
 		assert app.stdout.readline() == "ready\n"
 	desktopSession.activate(apps[-1][1])
 	return desktop.startNVDA(SESSION_CONFIG, env=TIMED_SPEECH)
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	"""Press chord and wait for expected, in order; return the mark taken before the key."""
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
 
 
 def transcript(nvda: harness.Launch) -> list[dict]:

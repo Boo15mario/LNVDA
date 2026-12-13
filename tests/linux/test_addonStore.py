@@ -20,7 +20,7 @@ from pathlib import Path
 import desktopSession
 import harness
 import pytest
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 STARTUP_BOUND = 60.0
@@ -285,14 +285,6 @@ def start(desktop: DesktopSession, config: Path) -> harness.Launch:
 	nvda = desktop.startNVDA(config)
 	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
 	return nvda
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	"""Press chord and wait for expected, in order; return the mark taken before the key."""
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
 
 
 def readUntil(desktop: DesktopSession, chord: str, start: str, presses: int = 15) -> None:

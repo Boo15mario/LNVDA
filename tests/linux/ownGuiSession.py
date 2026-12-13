@@ -6,7 +6,7 @@ from pathlib import Path
 
 import desktopSession
 import harness
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, step
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
@@ -55,14 +55,6 @@ def startAtFixture(
 	nvda = start(desktop, config, env)
 	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
 	return nvda
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	"""Press chord and wait for expected, in order; return the mark taken before the key."""
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
 
 
 def walk(desktop: DesktopSession, key: str, items: list[str], *, wraps: bool = True) -> None:
