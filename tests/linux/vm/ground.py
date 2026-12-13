@@ -795,6 +795,22 @@ class Ground:
 			timeout,
 		)
 
+	def delays(self, earlier: list[dict], later: list[dict]) -> list[tuple[str, int, float]]:
+		"""For each key record in later, the seconds since the same key and value in earlier, matched
+		in order: how long a key took from one layer to the next. A fake keyboard's written events
+		count as records."""
+		pending = [r for r in earlier if r.get("kind", "key") == "key"]
+		result = []
+		for record in later:
+			if record.get("kind", "key") != "key":
+				continue
+			for index, candidate in enumerate(pending):
+				if (candidate["code"], candidate["value"]) == (record["code"], record["value"]):
+					result.append((record["key"], record["value"], record["t"] - candidate["t"]))
+					del pending[: index + 1]
+					break
+		return result
+
 	# The end.
 
 	def diagnostics(self) -> str:
