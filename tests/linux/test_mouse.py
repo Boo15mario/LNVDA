@@ -19,8 +19,8 @@ import desktopSession
 import harness
 import pytest
 from desktopSession import DesktopSession
+from inputChild import OBJECTS, PRELUDE
 from keySession import LAYOUTS, configText
-from test_inputAtRest import OBJECTS, PRELUDE
 from Xlib import X, display
 from Xlib.ext import xtest
 

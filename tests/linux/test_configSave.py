@@ -14,8 +14,8 @@ import socket
 from pathlib import Path
 
 import harness
+from inputChild import BRAILLE_DOWN, BRAILLE_UP, PRELUDE
 from test_brltty import SOCKET, socketDirectory  # noqa: F401
-from test_inputAtRest import BRAILLE_DOWN, BRAILLE_UP, PRELUDE
 
 #: What the code leaves in result about what is registered to be saved, and whether saving works.
 SAVE_STATE = """

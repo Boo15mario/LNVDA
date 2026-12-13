@@ -15,54 +15,12 @@ from pathlib import Path
 
 import harness
 import pytest
-
-#: Enters NVDA's import cycle where core.main does.
-PRELUDE = """
-import NVDAHelper  # noqa: F401
-import languageHandler
-
-# core.main sets the language before inputCore, which reads it to find the locale's gesture map.
-languageHandler.setLanguage("en")
-"""
+from inputChild import BRAILLE_DOWN, BRAILLE_UP, OBJECTS, PRELUDE
 
 #: The dev shell's ICU, which textUtils loads at import for segmentation, as upstream loads Windows'.
 ICU_DIRECTORY = os.environ.get("LINDA_ICU_LIB_DIR")
 #: The file name of liblouis, which linuxPlatform.bootstrap has louis load before anything else.
 LIBLOUIS = "liblouis.so"
-
-#: A placeholder focus and desktop, as upstream's unit tests use, and the watchdog observer that
-#: keyboardHandler.initialize receives from core.main.
-OBJECTS = """
-import globalVars
-import watchdog
-from NVDAObjects import NVDAObject
-
-
-class Placeholder(NVDAObject):
-	processID = None
-	windowThreadID = 0
-
-	def _isEqual(self, other):
-		return False
-
-	@staticmethod
-	def objectFromPoint(x, y):
-		return None
-
-
-Observer = watchdog.WatchdogObserver
-
-
-globalVars.focusObject = globalVars.desktopObject = Placeholder()
-globalVars.focusAncestors = []
-
-import speech
-
-# Speech's state and the say all handler, which executing a gesture consults, without loading a
-# synthesizer.
-speech.speechInitialize()
-speech.sayAllInitialize(speech.speak, speech.speakObject, speech.getTextInfoSpeech, speech.SpeakTextInfoState)
-"""
 
 
 def isExpectedLibrary(reach: str) -> bool:
@@ -397,36 +355,6 @@ def test_mouseInitializesAndTerminates(tmp_path: Path):
 		"running": False,
 		"timer": None,
 	}
-
-
-BRAILLE_UP = """
-import bdDetect
-import braille
-import braille.input
-import brailleTables
-import config
-import hwIo
-import inputCore
-from linuxPlatform.ioThread import WaitableTimer
-
-inputCore.initialize()
-hwIo.initialize()
-bdDetect.initialize()
-brailleTables.initialize()
-braille.input.initialize()
-braille.initialize()
-handler = braille.handler
-"""
-
-#: In core.main's order.
-BRAILLE_DOWN = """
-braille.input.terminate()
-braille.terminate()
-brailleTables.terminate()
-bdDetect.terminate()
-hwIo.terminate()
-inputCore.terminate()
-"""
 
 
 def test_bdDetectReportsNoDevices(tmp_path: Path):
