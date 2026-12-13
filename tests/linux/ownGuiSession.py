@@ -13,6 +13,8 @@ SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 STARTUP_BOUND = 60.0
 #: Seconds NVDA has to exit once its exit dialog is answered.
 EXIT_BOUND = 10.0
+#: Seconds for anything that should have happened by now to show.
+SETTLE = 1.0
 
 GTK = ("gtkFixture", "Fixture window")
 AT_START = ("Fixture window", "Press me button Does nothing Alt plus P")
@@ -46,12 +48,41 @@ def start(desktop: DesktopSession, config: Path, env: dict[str, str] | None = No
 	return desktop.startNVDA(config, env=env)
 
 
+def startAtFixture(
+	desktop: DesktopSession, config: Path = SESSION_CONFIG, env: dict[str, str] | None = None
+) -> harness.Launch:
+	"""start, and wait for NVDA to read the fixture window."""
+	nvda = start(desktop, config, env)
+	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
+	return nvda
+
+
 def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
 	"""Press chord and wait for expected, in order; return the mark taken before the key."""
 	mark = desktop.mark()
 	desktop.press(chord)
 	desktop.expect(*expected, since=mark, timeout=timeout)
 	return mark
+
+
+def walk(desktop: DesktopSession, key: str, items: list[str], *, wraps: bool = True) -> None:
+	"""Press key once for each of items after the first, hearing each, and once more, which comes back to
+	the first in a menu and says nothing at the end of a list, so that nothing else is in it."""
+	for item in items[1:]:
+		step(desktop, key, item)
+	if wraps:
+		step(desktop, key, items[0])
+	else:
+		mark = desktop.mark()
+		desktop.press(key)
+		time.sleep(SETTLE)
+		assert desktop.spokenSince(mark) == []
+
+
+def readWindow(desktop: DesktopSession, last: str) -> list[str]:
+	"""Everything Linda+B reads of the active window, up to and including last."""
+	mark = step(desktop, "Insert+b", last, timeout=15)
+	return desktop.spokenSince(mark)
 
 
 def savedConfig(nvda: harness.Launch) -> str:

@@ -14,63 +14,20 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-import desktopSession
 import harness
 import pytest
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, assertExitedCleanly, step
+from ownGuiSession import AT_START, readWindow, startAtFixture, walk
 
-SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
-#: Seconds from starting NVDA to its first words; a start under the rig takes about three.
-STARTUP_BOUND = 60.0
 #: Seconds for anything that should have happened by now to show.
 SETTLE = 1.0
 ISSUES_URL = "https://github.com/Mudb0y/linda/issues"
-
-GTK = ("gtkFixture", "Fixture window")
-AT_START = ("Fixture window", "Press me button Does nothing Alt plus P")
 
 
 @pytest.fixture
 def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
 	with DesktopSession(tmp_path / "desktop") as session:
 		yield session
-
-
-def start(desktop: DesktopSession, config: Path = SESSION_CONFIG, env: dict[str, str] | None = None):
-	app = desktop.startApp(desktop.fixture(GTK[0]), title=GTK[1])
-	# On the accessibility desktop before it has presented itself and has the keyboard.
-	assert app.stdout.readline() == "ready\n"
-	desktopSession.activate(GTK[1])
-	nvda = desktop.startNVDA(config, env=env)
-	desktop.expect(*AT_START, since=0, timeout=STARTUP_BOUND)
-	return nvda
-
-
-def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
-	"""Press chord and wait for expected, in order; return the mark taken before the key."""
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	return mark
-
-
-def walk(desktop: DesktopSession, key: str, items: list[str], *, wraps: bool = True) -> None:
-	"""Press key once for each of items after the first, hearing each, and once more, which comes back to
-	the first in a menu and says nothing at the end of a list, so that nothing else is in it."""
-	for item in items[1:]:
-		step(desktop, key, item)
-	if wraps:
-		step(desktop, key, items[0])
-	else:
-		mark = desktop.mark()
-		desktop.press(key)
-		time.sleep(SETTLE)
-		assert desktop.spokenSince(mark) == []
-
-
-def assertExitedCleanly(nvda: harness.Launch) -> None:
-	assert nvda.process.returncode == 0, nvda.describe()
-	nvda.assertClean(logNames=("nvda.log",))
 
 
 def fakeOpener(directory: Path) -> tuple[dict[str, str], Path]:
@@ -87,7 +44,7 @@ def fakeOpener(directory: Path) -> tuple[dict[str, str], Path]:
 
 def test_toolsAndHelpMenusOfferOnlyWhatWorksAndHelpWithLinda(desktop: DesktopSession, tmp_path: Path):
 	env, opened = fakeOpener(tmp_path)
-	nvda = start(desktop, env=env)
+	nvda = startAtFixture(desktop, env=env)
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 	step(desktop, "Down", "Tools sub Menu T 2 of 9")
 	step(desktop, "Right", "View log L 1 of 6")
@@ -146,12 +103,6 @@ def tabAround(desktop: DesktopSession, limit: int = 60) -> list[str]:
 		if spoken and spoken[0] == "Categories: list":
 			return heard
 	raise AssertionError(f"Tab never came back to the categories: {heard}")
-
-
-def readWindow(desktop: DesktopSession, last: str) -> list[str]:
-	"""Everything Linda+B reads of the active window, up to and including last."""
-	mark = step(desktop, "Insert+b", last, timeout=15)
-	return desktop.spokenSince(mark)
 
 
 BUTTONS = ["Apply button Alt plus A", "Cancel button Alt plus C", "OK button Alt plus O"]
@@ -225,7 +176,7 @@ def toCategory(desktop: DesktopSession, current: str, name: str) -> None:
 
 
 def test_settingsLeaveOutWhatLinuxLacks(desktop: DesktopSession):
-	nvda = start(desktop)
+	nvda = startAtFixture(desktop)
 	openSettings(desktop)
 	walk(desktop, "Down", CATEGORIES, wraps=False)
 	step(desktop, "Home", "General 1 of 19")

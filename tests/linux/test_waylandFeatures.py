@@ -16,8 +16,8 @@ from pathlib import Path
 
 import harness
 import pytest
-from desktopSession import DesktopSession
-from test_platformFeatures import AT_START, assertExitedCleanly, readWindow, start, step, walk
+from desktopSession import DesktopSession, assertExitedCleanly, step
+from ownGuiSession import AT_START, readWindow, startAtFixture, walk
 
 WAYLAND = "Not available in this Wayland session."
 LINUX_UNSUPPORTED: list[str] = []
@@ -264,7 +264,7 @@ CATEGORIES = [
 @pytest.mark.rigSession("x11")
 def test_theCurtainAndTheHighlightAreLeftOutOfTheSettings(desktop: DesktopSession):
 	# The session says Wayland, while its keys and windows stay on the rig's X display.
-	nvda = start(desktop, env={"LINDA_SESSION_TYPE": "x11", "XDG_SESSION_TYPE": "wayland"})
+	nvda = startAtFixture(desktop, env={"LINDA_SESSION_TYPE": "x11", "XDG_SESSION_TYPE": "wayland"})
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 	step(desktop, "Return", "Settings... S 1 of 4")
 	step(

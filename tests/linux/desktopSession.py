@@ -620,3 +620,17 @@ def _stop(process: subprocess.Popen, signalNumber: signal.Signals, timeout: floa
 		except subprocess.TimeoutExpired:
 			process.kill()
 			process.wait()
+
+
+def step(desktop: DesktopSession, chord: str, *expected: str, timeout: float = 5) -> int:
+	"""Press chord and wait for expected, in order; return the mark taken before the key."""
+	mark = desktop.mark()
+	desktop.press(chord)
+	desktop.expect(*expected, since=mark, timeout=timeout)
+	return mark
+
+
+def assertExitedCleanly(nvda: harness.Launch) -> None:
+	"""NVDA exited with status 0 and logged nothing the clean check refuses."""
+	assert nvda.process.returncode == 0, nvda.describe()
+	nvda.assertClean(logNames=("nvda.log",))
