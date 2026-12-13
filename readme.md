@@ -585,7 +585,7 @@ Linda's tests are run on Python 3.13 and 3.14, and in part on 3.15, where PyQt6 
 It generates NVDA's CLDR symbol dictionaries from the annotations, or, with the option `cldr_data` naming a copy of NV Access's nvda-cldr data, copies the ones NVDA ships.
 Without other options it speaks with the distribution's own eSpeak NG, which has not been tested yet; the flake uses the eSpeak NG that NVDA pins.
 `meson setup` names each module the interpreter lacks, and warns, without stopping, of those Linda can do without, naming what is lost: BRLTTY's Python bindings (`brlapi`), `fast_diff_match_patch`, `fuzzysearch`, `bleak` and `pywayland`.
-[nix/mathcat.nix](./nix/mathcat.nix) shows how MathCAT and its rules are built and laid out; MathCAT 0.7.2 builds only for Python 3.13.
+MathCAT, the math reader NVDA uses, is built from its crate with Linda's other Rust code, behind a C interface that `source/libmathcat_py.py` loads in place of MathCATForPython's module, so math is read on any Python version; Meson installs its speech and braille rules from the crate.
 With liblouis older than 3.35.0, braille cannot read a table's language and takes the interface language for it; `meson setup` warns of that.
 wxPython must be 4.3.2 or newer, the first whose lists GTK can read, and no distribution ships it yet.
 A package can install it into a directory of its own and name that directory with the option `private_modules`; Linda puts it ahead of the interpreter's own modules, and `meson setup` checks the wxPython there.

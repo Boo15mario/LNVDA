@@ -97,14 +97,13 @@
           ];
           # The dev shells on the newer CPythons distributions ship, which Linda's tests are run on as well
           # as on 3.13: their interpreter comes first on PATH. Each's Meson build is configured with it,
-          # in a build directory of its own. MathCAT 0.7.2's PyO3 stops at 3.13, so they have none.
+          # in a build directory of its own.
           devShellOn =
             base: packages:
             self.devShells.${system}.default.overrideAttrs (old: {
               nativeBuildInputs = [ ((pythonWith base).withPackages packages) ] ++ old.nativeBuildInputs;
             });
-          mathcat = pkgs.callPackage ./nix/mathcat.nix { python = pythonInterpreter; };
-          python = pythonInterpreter.withPackages (ps: pythonPackages ps ++ [ mathcat ]);
+          python = pythonInterpreter.withPackages pythonPackages;
 
           louisTables = "${pkgs.liblouis}/share/liblouis/tables";
           cargoVendorDir = pkgs.rustPlatform.importCargoLock { lockFile = ./engine/Cargo.lock; };
