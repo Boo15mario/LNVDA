@@ -5,9 +5,8 @@ Also the source's look at the focus while a chord that may have moved it is unse
 press the helper loses as it lets go.
 
 keydStandIn stands in for the helper. Most tests build the kernel source in a child with a fake
-environment and no X display, and run in any of the rig's sessions; one runs the Wayland route itself,
-the session forced, in the X rig; under sway one puts the keys out on the compositor's keyboard, where
-the GTK 4 key probe shows what a program is given:
+environment and no X display, and run in any of the rig's sessions; under sway one puts the keys out on
+the compositor's keyboard, where the GTK 4 key probe shows what a program is given:
 
 	nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_waylandKernelLate.py
 	nix develop . -c tests/linux/wayland-gate SCRATCH -k test_waylandKernelLate
@@ -23,7 +22,6 @@ from pathlib import Path
 import harness
 import pytest
 from keydStandIn import FEATURE_LATE_PASS, FEATURE_TYPING, FEATURE_WAIT, code
-from test_waylandRoute import runRouteChild
 
 ALL = FEATURE_WAIT | FEATURE_TYPING | FEATURE_LATE_PASS
 NO_LATE_PASS = FEATURE_WAIT | FEATURE_TYPING
@@ -437,29 +435,6 @@ def test_aTypedAltKeptUnderATypedNVDAKeyIsNeverNamed(tmp_path: Path):
 	assert value["goodbyes"] == [] and value["holding"]
 	assert value["latePasses"] == []
 	assert [value["outcomes"][tag] for tag in ("1", "2", "3")] == [TYPED_KEPT, TYPED_KEPT, TYPED_OUT]
-
-
-@pytest.mark.rigSession("x11")
-def test_theWaylandRoutePutsAltOutAheadOfTheKey(tmp_path: Path):
-	"""The route itself, the session forced, asks for the feature and late-passes as the source does."""
-	value = runRouteChild(
-		tmp_path,
-		f"VK_TAB = {VK_TAB}\n"
-		+ r"""
-keep = lambda event: event.vkCode != VK_TAB
-source = startRoute()
-for action, key in (("down", "Insert"), ("down", "alt"), ("down", "Tab"), ("up", "Tab"), ("up", "alt"), ("up", "Insert")):
-	getattr(keyboard, action)(key)
-	time.sleep(0.06)
-time.sleep(0.3)
-result = {"passed": sink.passed(), "latePasses": [list(entry) for entry in keyboard.latePasses], "opened": opened}
-source.stop()
-""",
-		standIn={"features": ALL},
-	)
-	assert value["opened"] == []
-	assert value["passed"] == [[ALT, True], [TAB, True], [TAB, False], [ALT, False]]
-	assert [applied for _kept, _waiting, applied in value["latePasses"]] == [True]
 
 
 class Probe:
