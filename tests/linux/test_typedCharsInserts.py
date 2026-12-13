@@ -1,4 +1,5 @@
-"""Typed characters whose insert comes late, or a second time.
+"""Typed characters spoken from the inserts that come of them: an insert that comes late, or a second
+time, and one of a character a dead key put its accent on.
 
 An application busy with what the key before did, as a GTK window that refilters a list of every album
 on each key is, inserts a character well after TYPING_WINDOW, often after the next key, a Backspace or
@@ -6,7 +7,12 @@ a Tab, has gone down; the character went unspoken. And the first character typed
 editor was spoken twice: by the fallback, as nothing had yet told that the editor reports its inserts,
 and again by the insert, which Chromium sends late. Both are from a user's log.
 
-	nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_lateTypedEcho.py
+A dead key, as the caron of the Czech layout, types nothing by itself; the key after it types its
+letter with the accent on it, as ť after t. The key tells only its own letter, and a terminal's
+insert had to be that letter to be spoken, so ť and š typed that way never were. Typed first at a
+prompt, VTE inserts the blanks the prompt ends in together with the character, as "\xa0 ť".
+
+	nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_typedCharsInserts.py
 """
 
 from pathlib import Path
@@ -35,10 +41,12 @@ eventHandler.executeEvent = lambda name, obj, **kw: spoken.append(kw.get("ch"))
 typedChars._queueEcho = lambda interrupt, speak: speak()
 typedChars._layoutCheck = None
 typedChars._layoutUsesInputMethod = lambda: False
-atspiHandler.client = lambda: types.SimpleNamespace(role=lambda node: "text")
+# The focus, an editable text field unless FOCUS names a terminal, whose typed characters are echoed.
+TERMINAL = FOCUS == "terminal"
+atspiHandler.client = lambda: types.SimpleNamespace(role=lambda node: "terminal" if TERMINAL else "text")
 config.conf = {
 	"keyboard": {
-		"speakTypedCharacters": TypingEcho.EDIT_CONTROLS.value,
+		"speakTypedCharacters": (TypingEcho.ALWAYS if TERMINAL else TypingEcho.EDIT_CONTROLS).value,
 		"speakTypedWords": TypingEcho.OFF.value,
 		"speechInterruptForCharacters": False,
 	},
@@ -47,11 +55,11 @@ api.isTypingProtected = lambda: False
 VK_BACK = 0x08
 VK_TAB = 0x09
 focus = types.SimpleNamespace(
-	node=Node(":1.7", "/entry", None),
-	role=controlTypes.Role.EDITABLETEXT,
-	atspiRole="text",
+	node=Node(":1.9", "/terminal", None) if TERMINAL else Node(":1.7", "/entry", None),
+	role=controlTypes.Role.TERMINAL if TERMINAL else controlTypes.Role.EDITABLETEXT,
+	atspiRole="terminal" if TERMINAL else "text",
 	atspiStates=set(),
-	states={controlTypes.State.EDITABLE},
+	states=set() if TERMINAL else {controlTypes.State.EDITABLE},
 	isProtected=False,
 	toolkit="gtk",
 	echoesDeletion=False,
@@ -62,7 +70,8 @@ last = [None]
 inputHook.lastKeyDown = lambda: last[0]
 
 
-# A key that went down ago seconds before now, typing text, or typing nothing.
+# A key that went down ago seconds before now, typing text, or typing nothing: the letter of its key,
+# not the accent a dead key adds.
 def press(text, ago=0.0, vkCode=0x41):
 	key = types.SimpleNamespace(
 		text=text, time=time.monotonic() - ago, typing=bool(text), reachedApplication=True, vkCode=vkCode
@@ -75,11 +84,16 @@ def press(text, ago=0.0, vkCode=0x41):
 
 def insert(text):
 	typedChars.handleTextChange(focus, "insert", 0, len(text), text)
+
+
+def replace(removed, inserted):
+	typedChars.handleTextChange(focus, "delete", 0, len(removed), removed)
+	typedChars.handleTextChange(focus, "insert", 0, len(inserted), inserted)
 """
 
 
-def _run(tmp_path: Path, body: str) -> list:
-	done = harness.runChild(tmp_path, PRELUDE + body, timeout=60)
+def _run(tmp_path: Path, body: str, focus: str = "entry") -> list:
+	done = harness.runChild(tmp_path, f"FOCUS = {focus!r}\n" + PRELUDE + body, timeout=60)
 	done.assertClean()
 	return done.value
 
@@ -166,5 +180,68 @@ insert("q")
 insert("z")
 result = spoken
 """,
+	)
+	assert value == []
+
+
+def test_accentedLetterOfTheKeyIsSpoken(tmp_path: Path):
+	"""ť after t, Š after S, á after a: each is spoken as the character typed."""
+	value = _run(
+		tmp_path,
+		r"""
+for letter, typed in (("t", "ť"), ("S", "Š"), ("a", "á")):
+	press(letter)
+	insert(typed)
+result = spoken
+""",
+		focus="terminal",
+	)
+	assert value == ["ť", "Š", "á"]
+
+
+def test_accentedLetterFirstAtAPrompt(tmp_path: Path):
+	"""Typed first at a prompt, the insert carries the prompt's blanks before it: the character alone
+	is spoken, as a plain letter there is."""
+	value = _run(
+		tmp_path,
+		r"""
+press("t")
+insert("\xa0 ť")
+press("t")
+insert("\xa0 t")
+result = spoken
+""",
+		focus="terminal",
+	)
+	assert value == ["ť", "t"]
+
+
+def test_accentedLetterInAChangedLine(tmp_path: Path):
+	"""VTE reports a changed line as what it removed and what replaced it: the accented letter added to
+	it is spoken."""
+	value = _run(
+		tmp_path,
+		r"""
+press("s")
+replace("$ ab", "$ abš")
+result = spoken
+""",
+		focus="terminal",
+	)
+	assert value == ["š"]
+
+
+def test_otherAccentedTextIsNotSpoken(tmp_path: Path):
+	"""What the key did not type is not spoken: another letter with an accent, the key's letter in the
+	other case, the accent and the letter both inserted, or the character after other text."""
+	value = _run(
+		tmp_path,
+		r"""
+for letter, typed in (("s", "ť"), ("t", "Ť"), ("š", "´š"), ("t", "x ť"), ("t", "ťt")):
+	press(letter)
+	insert(typed)
+result = spoken
+""",
+		focus="terminal",
 	)
 	assert value == []
