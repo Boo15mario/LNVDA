@@ -14,13 +14,11 @@ from pathlib import Path
 import desktopSession
 import harness
 import pytest
-from desktopSession import DesktopSession
+from desktopSession import XCLIP_BOUND, DesktopSession, readClipboard
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 #: Seconds from starting NVDA to its first words; a start under the rig takes about three.
 STARTUP_BOUND = 60.0
-#: Seconds xclip has to read the clipboard, or to take it.
-XCLIP_BOUND = 5.0
 #: Seconds from NVDA+c to speech when the clipboard's owner does not answer: NVDA waits one.
 HUNG_OWNER_BOUND = 2.0
 
@@ -33,16 +31,6 @@ POLISH = "Zażółć gęślą jaźń"
 def desktop(tmp_path: Path) -> Iterator[DesktopSession]:
 	with DesktopSession(tmp_path / "desktop") as session:
 		yield session
-
-
-def readClipboard() -> str:
-	"""The clipboard's text as another program reads it."""
-	return subprocess.run(
-		["xclip", "-selection", "clipboard", "-o", "-t", "UTF8_STRING"],
-		capture_output=True,
-		check=True,
-		timeout=XCLIP_BOUND,
-	).stdout.decode("utf-8")
 
 
 def ownClipboard(text: str) -> subprocess.Popen:

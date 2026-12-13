@@ -46,6 +46,8 @@ ATSPI_TIMEOUT_MS = 1000
 SWITCH_TIMEOUT = 2.0
 #: Seconds swaymsg has to answer.
 SWAYMSG_TIMEOUT = 5.0
+#: Seconds xclip has to read the clipboard, or to take it.
+XCLIP_BOUND = 5.0
 #: Seconds each key is held on the rig's Wayland keyboard or a stand-in, and between characters typed,
 #: as typeText's xdotool types on the X display.
 KEY_HOLD = 0.03
@@ -181,6 +183,16 @@ def findField(windowPrefix: str, name: str):
 				if found is not None:
 					return found
 	raise AssertionError(f"no field {name!r} in a window named {windowPrefix!r}…")
+
+
+def readClipboard() -> str:
+	"""The X clipboard's text as another program reads it."""
+	return subprocess.run(
+		["xclip", "-selection", "clipboard", "-o", "-t", "UTF8_STRING"],
+		capture_output=True,
+		check=True,
+		timeout=XCLIP_BOUND,
+	).stdout.decode("utf-8")
 
 
 def activate(title: str, timeout: float = 10) -> None:

@@ -17,10 +17,9 @@ from pathlib import Path
 import harness
 import pytest
 import remotePeer
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, readClipboard
 from keySession import ENTRY_TEXT, Keyboard, _DeviceFakeInput, configText, entryState, waitForEntry
 from remotePeer import RemotePeer
-from test_clipboard import readClipboard
 from Xlib import display
 
 #: Seconds NVDA has to start and speak the focus.
