@@ -1,6 +1,6 @@
 """The clipboard, shared with another program through X: NVDA+c reads what xclip put there, and what
-NVDA copies with the review cursor or from the About dialog is what xclip reads. Every key is pressed
-on the rig's display under marco.
+NVDA copies from the About dialog is what xclip reads. Every key is pressed on the rig's display under
+marco. test_atspiTerminal copies with the review cursor.
 
 nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_clipboard.py
 """
@@ -97,24 +97,6 @@ def test_clipboardIsSharedWithOtherPrograms(desktop: DesktopSession):
 		xclip.terminate()
 		xclip.wait()
 
-	# The review cursor's mark and copy, from the start of the Name field to its end.
-	for chord, expected in (
-		("Tab", "Enable sound check box…"),
-		("Tab", "Size grouping"),
-		("Tab", "Colour: combo box…"),
-		("Tab", "Name: edit Alt plus N selected Alice"),
-	):
-		step(desktop, chord, expected)
-	desktop.typeText("Źdźbło")
-	time.sleep(0.5)
-	step(desktop, "Home", "Ź")
-	step(desktop, "Insert+F9", "Start marked")
-	step(desktop, "End", "blank")
-	desktop.press("Insert+F10", "Insert+F10", gap=0.05)
-	desktop.expect("Copied to clipboard: Źdźbło", since=0)
-	assert readClipboard() == "Źdźbło"
-	step(desktop, "Insert+c", "Źdźbło")
-
 	# The About dialog's Copy version number.
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 	step(desktop, "h", "User Guide U 1 of …")
@@ -122,7 +104,7 @@ def test_clipboardIsSharedWithOtherPrograms(desktop: DesktopSession):
 	mark = step(desktop, "alt+c", "Copied to clipboard")
 	version = readClipboard()
 	assert version and " (" in version, version
-	step(desktop, "Escape", "Fixture window", "Name: edit…")
+	step(desktop, "Escape", *AT_START)
 	# NVDA's built-in speech dictionary puts spaces into words, as wherever a letter runs into a digit
 	# in the version's commit hash, so what is read is compared without spaces.
 	readMark = step(desktop, "Insert+c")
