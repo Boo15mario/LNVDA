@@ -24,9 +24,8 @@ import harness
 import keydStandIn
 import keysPage as browseKeys
 import pytest
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, findField
 from keydStandIn import StandIn, code
-from test_deletedCharacter import findField
 
 SESSION_CONFIG = harness.HERE / "fixtures" / "sessionConfig" / "nvda.ini"
 KEY_PROBE = harness.HERE / "fixtures" / "apps" / "waylandKeyProbe.py"

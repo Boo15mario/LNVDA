@@ -23,10 +23,9 @@ from pathlib import Path
 import desktopSession
 import harness
 import pytest
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, findField
 from keydStandIn import StandIn
 from keySession import STARTUP_TIMEOUT, configText
-from test_deletedCharacter import findField
 from waylandSession import WINDOW_TITLE, typeInto
 
 #: The line as the source has it, and as Linda says it.

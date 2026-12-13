@@ -20,7 +20,7 @@ from pathlib import Path
 import desktopSession
 import pytest
 import webSession
-from desktopSession import DesktopSession
+from desktopSession import DesktopSession, findField
 from keySession import Keyboard
 from textSession import WINDOW_TITLE, TextSession
 
@@ -42,33 +42,6 @@ PAGE_TITLE = "Plain fields"
 
 def _atspi():
 	return desktopSession._atspi()
-
-
-def _find(node, name: str, depth: int = 0):
-	if node is None or depth > 40:
-		return None
-	Atspi = _atspi()
-	if node.get_name() == name and node.get_state_set().contains(Atspi.StateType.EDITABLE):
-		return node
-	for index in range(node.get_child_count()):
-		found = _find(node.get_child_at_index(index), name, depth + 1)
-		if found is not None:
-			return found
-	return None
-
-
-def findField(windowPrefix: str, name: str):
-	"""The editable object named name in the top-level window whose name starts with windowPrefix."""
-	desktop = _atspi().get_desktop(0)
-	for appIndex in range(desktop.get_child_count()):
-		app = desktop.get_child_at_index(appIndex)
-		for index in range(app.get_child_count() if app else 0):
-			window = app.get_child_at_index(index)
-			if window is not None and (window.get_name() or "").startswith(windowPrefix):
-				found = _find(window, name)
-				if found is not None:
-					return found
-	raise AssertionError(f"no field {name!r} in a window named {windowPrefix!r}…")
 
 
 def spelled(character: str) -> str:
