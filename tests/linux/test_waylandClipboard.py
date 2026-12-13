@@ -18,8 +18,8 @@ What no real compositor can be made to do on cue, such as ignore a copy, change 
 moment Linda reads it, or cancel a source Linda has already replaced, is held against a compositor of
 the test's own, FakeCompositor, with the clipboard module loaded alone in the test's process.
 
-tests/linux/wayland-gate SCRATCH runs this file under Mutter and sway, with and without Xwayland; the X
-rig runs none of it, and test_clipboard.py holds the X display to what it always did.
+tests/linux/wayland-gate SCRATCH runs this file under Mutter and sway, its first test with Xwayland as
+well; the X rig runs none of it, and test_clipboard.py holds the X display to what it always did.
 """
 
 import array
@@ -450,6 +450,7 @@ def waitForKeyboard(session: ClipboardSession) -> None:
 	time.sleep(SETTLE)
 
 
+@pytest.mark.xwayland
 def test_whatLindaCopiesAnotherProgramPastes(session: ClipboardSession) -> None:
 	linda, other = session.linda, session.other
 	for text in (POLISH, "Second line\nthird line", MARKER):

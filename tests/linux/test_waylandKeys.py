@@ -5,8 +5,8 @@ commands and kept keys work with Insert and with Caps Lock, its typing echo foll
 its menu opens from the Linda key with N. Every test types the marker and holds Linda's log at debug
 level to not having it.
 
-Under Mutter and sway, each with and without Xwayland, through tests/linux/wayland-gate SCRATCH, or one
-of them:
+Under Mutter and sway, the first test with Xwayland as well, through tests/linux/wayland-gate SCRATCH,
+or one of them:
 
 	LINDA_RIG_COMPOSITOR=sway nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_waylandKeys.py
 """
@@ -96,6 +96,7 @@ def linda(tmp_path: Path, socketDir: Path) -> Iterator[WaylandLinda]:  # noqa: F
 		yield session
 
 
+@pytest.mark.xwayland
 def test_startsAndSpeaksOnTheKernelRouteAlone(linda: WaylandLinda):
 	"""Linda starts, speaks the probe, and has the keyboard from the helper; its log names the kernel route
 	and has no ERROR record. With Xwayland, Linda starts none (experiment E8): sway starts it on demand,

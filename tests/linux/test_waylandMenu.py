@@ -5,8 +5,8 @@ of the test's own that opens the menu as NVDA+N does, since the key route on Way
 and records what NVDA's handlers see. Keys go to the focused window through the rig's virtual keyboard,
 and an AT-SPI listener of the test's own records which process each activated window belongs to.
 
-tests/linux/wayland-gate SCRATCH runs this file under Mutter and sway; test_ownGui holds the X
-display's menu:
+tests/linux/wayland-gate SCRATCH runs this file under Mutter and sway, its first test with Xwayland as
+well; test_ownGui holds the X display's menu:
 
 nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_waylandMenu.py
 """
@@ -44,6 +44,7 @@ def openMenu(session: WaylandSession) -> tuple[dict, dict]:
 
 
 @pytest.mark.rigSession("wayland")
+@pytest.mark.xwayland
 def test_menuWindowOpensActiveAndIsUsedFromTheKeyboard(session: WaylandSession) -> None:
 	linda = session.linda
 	before = session.probeHasFocus()

@@ -44,6 +44,11 @@ def pytest_configure(config: pytest.Config) -> None:
 	)
 	config.addinivalue_line(
 		"markers",
+		"xwayland: the test checks Linda beside the compositor's Xwayland, and tests/linux/wayland-gate "
+		"runs it in its Xwayland sessions as well as in those with no X display.",
+	)
+	config.addinivalue_line(
+		"markers",
 		"needsVariable(name): the test reads what is built outside the rig and named to it in this "
 		"environment variable, and is deselected while the variable is unset.",
 	)

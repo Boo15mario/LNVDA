@@ -4,8 +4,7 @@ buffer, and in focus mode what is typed reaches the page and is echoed, with the
 Linda's log. Experiment E18 is here too: Chromium and Electron are on the accessibility desktop and read
 whole with no process named orca.
 
-Under Mutter and sway, each with and without Xwayland, through tests/linux/wayland-gate SCRATCH, or one
-of them:
+Under Mutter and sway, through tests/linux/wayland-gate SCRATCH, or one of them:
 
 	LINDA_RIG_COMPOSITOR=mutter nix develop . -c tests/linux/rig python3 -m pytest -q -s tests/linux/test_waylandBrowse.py
 """

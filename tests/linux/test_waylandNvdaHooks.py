@@ -6,7 +6,8 @@ once. An X session keeps every one of them as before.
 
 The X rig forces the session through LINDA_SESSION_TYPE in a child running NVDA's own code; under the
 compositors Linda runs natively in the session the rig gives, with keydStandIn for the helper, its keys
-put out on the session's keyboard. tests/linux/wayland-gate runs the compositor half:
+put out on the session's keyboard. tests/linux/wayland-gate runs the compositor half, with Xwayland as
+well:
 
 nix develop . -c tests/linux/rig python3 -m pytest -q tests/linux/test_waylandNvdaHooks.py
 nix develop . -c tests/linux/wayland-gate SCRATCH -k NvdaHooks
@@ -376,6 +377,7 @@ def assertCurtainSaidOnceAndNothingWrong(desktop: DesktopSession, nvda: harness.
 
 
 @pytest.mark.rigSession("wayland")
+@pytest.mark.xwayland
 def test_lindaUnderTheCompositor(desktop: DesktopSession, socketDir: Path, tmp_path: Path):
 	sink = keydStandIn.compositorSink()
 	try:
