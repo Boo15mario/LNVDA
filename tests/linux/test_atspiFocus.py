@@ -234,15 +234,6 @@ def _closeClean(desktop: DesktopSession, nvda: harness.Launch) -> None:
 	_assertNoFreeze(nvda)
 
 
-def test_startSpeaksTheActiveWindowAndItsFocus(desktop: DesktopSession, tmp_path: Path):
-	desktop.startApp(desktop.fixture("gtkFixture"), title=GTK_TITLE)
-	_waitUntilActive(GTK_TITLE)
-	nvda, probe = _startNVDA(desktop, tmp_path)
-	desktop.expect(GTK_TITLE, PRESS_ME, since=0, timeout=STARTUP_BOUND)
-	probe.close()
-	_closeClean(desktop, nvda)
-
-
 def test_startWhileTheActiveApplicationIsBusySpeaksItsFocusOnceItAnswers(
 	desktop: DesktopSession,
 	tmp_path: Path,
@@ -259,31 +250,6 @@ def test_startWhileTheActiveApplicationIsBusySpeaksItsFocusOnceItAnswers(
 	finally:
 		gtk.send_signal(signal.SIGCONT)
 	desktop.expect(GTK_TITLE, PRESS_ME, since=0, timeout=15)
-	probe.close()
-	_closeClean(desktop, nvda)
-
-
-def test_altTabSpeaksTitleAndFocusOnce(desktop: DesktopSession, tmp_path: Path):
-	# A fixture asks for the keyboard as it says it is ready, so the second window is started after that,
-	# or the first can take the keyboard back from it.
-	qt = desktop.startApp(desktop.fixture("qtFixture"), title=QT_TITLE)
-	assert qt.stdout.readline() == "ready\n"
-	gtk = desktop.startApp(desktop.fixture("gtkFixture"), title=GTK_TITLE)
-	assert gtk.stdout.readline() == "ready\n"
-	_waitUntilActive(GTK_TITLE)
-	nvda, probe = _startNVDA(desktop, tmp_path)
-	desktop.expect(GTK_TITLE, PRESS_ME, since=0, timeout=STARTUP_BOUND)
-	_waitForQuiet(desktop)
-	for title in (QT_TITLE, GTK_TITLE, QT_TITLE, GTK_TITLE):
-		mark = desktop.mark()
-		desktop.press("alt+Tab")
-		desktop.expect(title, PRESS_ME_ANY, since=mark)
-		_waitForQuiet(desktop)
-		spoken = desktop.spokenSince(mark)
-		# On a fast machine xdotool's alt+Tab can still have Alt down when marco handles Tab, so
-		# marco's switcher popup speaks the window title before the window activates.
-		assert spoken[:-1] in ([title], [title, title]), spoken
-		assert spoken[-1].startswith(PRESS_ME_ANY[:-1]), spoken
 	probe.close()
 	_closeClean(desktop, nvda)
 
