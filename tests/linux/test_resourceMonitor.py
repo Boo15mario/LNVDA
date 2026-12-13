@@ -257,7 +257,6 @@ def test_linuxProcAndSysReadersWithSyntheticFiles(tmp_path: Path):
 	(amdDev / "mem_info_vram_total").write_text(str(16 * 1024**3) + "\n", encoding="utf-8")
 	(amdDev / "hwmon" / "hwmon1" / "temp1_label").write_text("edge\n", encoding="utf-8")
 	(amdDev / "hwmon" / "hwmon1" / "temp1_input").write_text("51000\n", encoding="utf-8")
-	# Virtual connector directory and empty DRM card should be ignored.
 
 	# Intel GPUs must remain detectable without telemetry.
 	for card, driver in (("card2", "i915"), ("card3", "xe")):
@@ -267,6 +266,7 @@ def test_linuxProcAndSysReadersWithSyntheticFiles(tmp_path: Path):
 		intelDriver.mkdir(parents=True)
 		os.symlink(intelDriver, intelDev / "driver")
 
+	# Virtual connector directory and empty DRM card should be ignored.
 	(drmRoot / "card0-DP-1").mkdir(parents=True)
 	(drmRoot / "card1" / "device").mkdir(parents=True)
 
