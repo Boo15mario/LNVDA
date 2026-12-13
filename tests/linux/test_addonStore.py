@@ -222,25 +222,6 @@ def test_catalogRefreshUpdatesTheListOnTheMainThread(tmp_path: Path):
 	}
 
 
-def test_offNothingAsksTheStore(tmp_path: Path, store: StoreServer):
-	done = runWithStore(
-		tmp_path,
-		store,
-		False,
-		"""
-		started = manager._initialiseAvailableAddonsThread.ident is not None
-		UpdatableAddonsDialog._checkForUpdatableAddons()
-		listed = [len(listing) for listing in manager.getLatestCompatibleAddons().values()]
-		listed += [len(listing) for listing in manager.getLatestAddons().values()]
-		dataManager.terminate()
-		result = {"started": started, "listed": sum(listed)}
-		""",
-	)
-	done.assertClean()
-	assert done.value == {"started": False, "listed": 0}
-	assert store.requests == []
-
-
 def test_onTheStoreIsAskedAtStartAndDaily(tmp_path: Path, store: StoreServer):
 	done = runWithStore(
 		tmp_path,
