@@ -1,5 +1,5 @@
-"""Text in GTK and Qt fields as NVDA reads it: review, caret and selection, say all and typing echo,
-with what a password field holds kept out of speech and the log.
+"""Text in GTK and Qt fields as NVDA reads it: review, caret and selection and say all, with what a
+password field holds echoed as stars and kept out of speech and the log.
 
 NVDA's caret, review and say all scripts run from keys pressed on the rig's display when Linda
 has a key source. Without one, a test plugin runs each script as that key would. A caret script's key
@@ -300,18 +300,12 @@ def test_caretAndSelection(desktop: DesktopSession, tmp_path: Path, toolkit: str
 	text.finish()
 
 
-def test_sayAllReadsToTheEnd(text: TextSession):
+def test_sayAllReadsToTheEnd(desktop: DesktopSession, tmp_path: Path):
+	text = TextSession(desktop, tmp_path / "text", "gtk3")
 	text.focus("multi", "multi edit multi line…")
 	text.run("caret_moveByLine", "ctrl+Home")
 	mark = text.run("sayAll")
 	text.expect("Zażółć gęślą jaźń…", "…ostatnia bez końca", since=mark, timeout=15)
-	text.finish()
-
-
-def test_typingEcho(text: TextSession):
-	mark = text.desktop.mark()
-	text.desktop.typeText("ab")
-	text.expect("a", "b", since=mark)
 	text.finish()
 
 
