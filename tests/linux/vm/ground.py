@@ -124,7 +124,8 @@ class FakeKeyboard:
 	"""A keyboard made in the guest through uinput or uhid, by guest/fakeKeyboard.py running as root."""
 
 	def __init__(self, ground: "Ground", name: str, kind: str = "uinput", *, started: bool = False) -> None:
-		"""started says the keyboard is made and served already, by guest/poke.py race."""
+		"""started says the keyboard is made and served already, as wl/lindaAcceptance.py's pointer
+		keyboard is."""
 		self.ground = ground
 		self.name = name
 		self.unit = unitName("ground-keyboard-", name)
