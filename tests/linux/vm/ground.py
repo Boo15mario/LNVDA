@@ -10,10 +10,9 @@ A case whose name begins wlGnome or wlPlasma boots that desktop's guest instead 
 (default.nix). Such a guest says how to wait for it in /etc/ground/guest.json, as GUEST describes, and the X guest has no such file: without it everything here is as the X session needs it.
 
 Keys come two ways. Ground.press sends QEMU's own key events, which reach the guest kernel as the
-emulated keyboard's; names are QEMU's sendkey names, as "insert-t", "f10", "ret". Ground.keyboard
-makes a fake keyboard inside the guest through its uinput, and Ground.uhidKeyboard one through its
-uhid, which the key capture helper takes as it takes a plugged-in keyboard; names are evdev's, as
-"KEY_T".
+emulated keyboard's; names are QEMU's sendkey names, as "insert-t", "f10", "ret". Ground.uhidKeyboard
+makes a fake keyboard inside the guest through its uhid, which the key capture helper takes as it takes
+a plugged-in keyboard; names are evdev's, as "KEY_T".
 
 linda-keyd, the key capture helper, runs in a guest whose cases/NAME.nix imports keyd.nix. Its
 client in a test is guest/keydClient.py, which Ground.keydClient starts as the test needs it, and
@@ -121,9 +120,9 @@ def unitName(prefix: str, name: str) -> str:
 
 
 class FakeKeyboard:
-	"""A keyboard made in the guest through uinput or uhid, by guest/fakeKeyboard.py running as root."""
+	"""A keyboard made in the guest through uhid, by guest/fakeKeyboard.py running as root."""
 
-	def __init__(self, ground: "Ground", name: str, kind: str = "uinput", *, started: bool = False) -> None:
+	def __init__(self, ground: "Ground", name: str, *, started: bool = False) -> None:
 		"""started says the keyboard is made and served already, as wl/lindaAcceptance.py's pointer
 		keyboard is."""
 		self.ground = ground
@@ -131,7 +130,7 @@ class FakeKeyboard:
 		self.unit = unitName("ground-keyboard-", name)
 		if not started:
 			ground.machine.succeed(
-				f"systemd-run --collect --unit={self.unit} ground-keyboard serve {shlex.quote(name)} {kind}"
+				f"systemd-run --collect --unit={self.unit} ground-keyboard serve {shlex.quote(name)}"
 			)
 		ready = shlex.quote(f"{GROUND}/keyboards/{name}.ready")
 		ground.waitFor(lambda: ground.machine.execute(f"test -e {ready}")[0] == 0, f"the keyboard {name}")
@@ -288,7 +287,6 @@ class Ground:
 		self.linda = linda
 		self.transcriptRecords = _loadFile("_transcriptRecords", transcriptRecords)
 		self.lindaStarted = False
-		self.keyboards: list[FakeKeyboard] = []
 		#: GUEST's contents in a Wayland guest, None in the X one.
 		self.guest: dict | None = None
 		#: Seconds on the host's clock from starting the guest to each step of its start, by name.
@@ -667,12 +665,6 @@ class Ground:
 		"""Type text on the emulated keyboard, one key at a time."""
 		self.machine.send_chars(text)
 
-	def keyboard(self, name: str, kind: str = "uinput") -> FakeKeyboard:
-		"""Make a fake keyboard in the guest, ready once the kernel and the X server both have it."""
-		keyboard = FakeKeyboard(self, name, kind)
-		self.keyboards.append(keyboard)
-		return keyboard
-
 	def qemuKey(self, key: str, down: bool) -> None:
 		"""Press or release one key on QEMU's own keyboard, by its QKeyCode name, as "shift": unlike
 		press, which always releases, a key can be left down."""
@@ -690,8 +682,9 @@ class Ground:
 		self.waitForDisplayDevice(USB_KEYBOARD, change="removed")
 
 	def uhidKeyboard(self, name: str) -> FakeKeyboard:
-		"""Make a keyboard through the guest's uhid, which the key capture helper takes."""
-		return self.keyboard(name, "uhid")
+		"""Make a keyboard through the guest's uhid, which the key capture helper takes, ready once the
+		kernel and the X server, or the compositor, both have it."""
+		return FakeKeyboard(self, name)
 
 	# The key capture helper.
 
