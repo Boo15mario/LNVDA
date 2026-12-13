@@ -39,7 +39,6 @@ MENU_TITLE = "Linda"
 SETTLE = 0.4
 #: Typed into the probe, and never to be found in Linda's log.
 MARKER = "kqzmxjwv"
-GTK = ("gtkFixture", "Fixture window")
 
 #: A global plugin that takes commands from files a test writes, and records what NVDA's own code sees,
 #: as JSON lines with the monotonic clock every process shares.
