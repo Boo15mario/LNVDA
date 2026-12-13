@@ -20,13 +20,8 @@ import harness
 import pytest
 import webSession
 from desktopSession import DesktopSession
+from webSteps import SETTLE, STARTUP_BOUND, STEP_BOUND, step
 
-#: Seconds from starting NVDA to its being ready.
-STARTUP_BOUND = 60.0
-#: Seconds a step's speech has to come.
-STEP_BOUND = 5.0
-#: Seconds to wait after a step for anything more it starts.
-SETTLE = 0.5
 #: Seconds the page's own reading on load has to start.
 LOAD_BOUND = 10.0
 #: marco's keys for moving between workspaces are Control+Alt+arrows, which NVDA moves between table
@@ -89,16 +84,6 @@ def _openPage(
 		desktop.press("Control_L")
 		time.sleep(SETTLE)
 		yield Session(desktop, nvda, firefox, ownWindowManager)
-
-
-def step(session: Session, chord: str, *expected: str, timeout: float = STEP_BOUND) -> int:
-	"""Press chord and wait for expected, in order; return the mark taken before the key."""
-	desktop = session.desktop
-	mark = desktop.mark()
-	desktop.press(chord)
-	desktop.expect(*expected, since=mark, timeout=timeout)
-	time.sleep(SETTLE)
-	return mark
 
 
 def stepSaying(session: Session, chord: str, fragment: str, timeout: float = STEP_BOUND) -> int:
