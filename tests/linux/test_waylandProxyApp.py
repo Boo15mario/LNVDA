@@ -18,8 +18,8 @@ from pathlib import Path
 
 import chromiumSession
 import harness
+import keysPage as browseKeys
 import pytest
-import test_browseKeys as browseKeys
 import webSession
 from keydStandIn import code
 from test_sandboxedBrowser import sandboxed

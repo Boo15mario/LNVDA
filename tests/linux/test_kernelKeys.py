@@ -15,8 +15,8 @@ from pathlib import Path
 
 import desktopSession
 import harness
+import keysPage as browseKeys
 import pytest
-import test_browseKeys as browseKeys
 import webSession
 from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import StandIn, code, virtualKeyboardName

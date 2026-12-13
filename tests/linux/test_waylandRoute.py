@@ -15,8 +15,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import harness
+import keysPage as browseKeys
 import pytest
-import test_browseKeys as browseKeys
 import webSession
 from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import VERDICT_KEEP, NullSink, StandIn, code

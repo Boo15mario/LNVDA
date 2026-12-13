@@ -19,8 +19,8 @@ from pathlib import Path
 import chromiumSession
 import desktopSession
 import harness
+import keysPage as browseKeys
 import pytest
-import test_browseKeys as browseKeys
 import webSession
 from keydStandIn import code
 from test_waylandKeys import MARKER, STARTUP_BOUND, WaylandLinda, socketDir, waylandLinda  # noqa: F401

@@ -20,8 +20,8 @@ from pathlib import Path
 
 import harness
 import keydStandIn
+import keysPage as browseKeys
 import pytest
-import test_browseKeys as browseKeys
 import webSession
 from desktopSession import DesktopSession
 from keydStandIn import NullSink, StandIn

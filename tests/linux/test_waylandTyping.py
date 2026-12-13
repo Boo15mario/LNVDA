@@ -25,9 +25,9 @@ from pathlib import Path
 import desktopSession
 import harness
 import keydStandIn
+import keysPage as browseKeys
 import pytest
 import remotePeer
-import test_browseKeys as browseKeys
 import webSession
 from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import FEATURE_LATE_PASS, FEATURE_TYPING, FEATURE_WAIT, StandIn, code
