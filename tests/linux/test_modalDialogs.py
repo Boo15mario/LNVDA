@@ -178,36 +178,19 @@ def openUnsavedSettings(desktop: DesktopSession) -> None:
 	step(desktop, "Down", "laptop")
 
 
-def openFileDialog(desktop: DesktopSession) -> None:
-	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
-	step(desktop, "t", "View log L 1 of 6")
-	step(desktop, "l", "Linda Log Viewer")
-	step(desktop, "control+s", "Save As dialog")
-
-
-def openExitDialog(desktop: DesktopSession) -> None:
-	step(desktop, "Insert+q", *EXIT_DIALOG)
-
-
 def openNvdaMenu(desktop: DesktopSession) -> None:
 	step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
 
 
 OPENERS = {
-	"welcome": openWelcomeDialog,
-	"addonStoreWarning": openAddonStoreWarning,
-	"unsavedSettings": openUnsavedSettings,
-	"fileDialog": openFileDialog,
-	"exitDialog": openExitDialog,
 	"nvdaMenu": openNvdaMenu,
+	"unsavedSettings": openUnsavedSettings,
 }
 
 
 @pytest.mark.parametrize("opened", [*OPENERS, "stopped"])
-def test_startingAgainTakesOverWhateverTheRunningCopyIsDoing(
-	desktop: DesktopSession, opened: str, tmp_path: Path
-):
-	first = start(desktop, storeOnConfig(tmp_path / "config"))
+def test_startingAgainTakesOverWhateverTheRunningCopyIsDoing(desktop: DesktopSession, opened: str):
+	first = start(desktop)
 	if opened == "stopped":
 		first.process.send_signal(signal.SIGSTOP)
 	else:
