@@ -15,17 +15,31 @@ pymod = import('python')
 src = meson.project_source_root()
 prefix = get_option('prefix')
 pkglibdir = prefix / get_option('libdir') / 'linda'
-appdir = prefix / get_option('datadir') / 'linda' / 'source'
+pkglibexecdir = prefix / get_option('libexecdir') / 'linda'
+appdir = prefix / get_option('datadir') / 'linda'
+docsdir = prefix / get_option('datadir') / 'doc' / 'linda'
+localedir = prefix / get_option('localedir')
 libraries = ['libnvdaVbuf.so', 'libpwsink.so', 'libbre_vbuf.so']
-# The key capture helper, a system service of its own that nothing in this build starts. It is
-# private to Linda, as the libraries are, and goes beside them.
-helpers = ['linda-keyd']
+# The key capture helper runs as a system service independently of the screen reader.
+helper = 'linda-keyd'
 
 if get_option('program')
-  # NVDA pins 3.13, and the code and the add-ons written against it are tested on that alone.
-  python = pymod.find_installation('python3.13', required: false)
+  # The interpreter the build runs and probes is the one the installed command starts, so that the
+  # modules found here are the ones Linda imports.
+  python_name = get_option('python')
+  # Meson stops with an OSError on a path that is not there, before it can say which option was wrong.
+  if python_name.contains('/') and not fs.is_file(python_name)
+    error('-Dpython names @0@, which is not a Python interpreter'.format(python_name))
+  endif
+  python = pymod.find_installation(python_name == '' ? 'python3' : python_name, required: false)
   if not python.found()
-    error('Python 3.13 was not found as python3.13 on PATH; NVDA pins it, so Linda runs on 3.13 only')
+    error(python_name == '' ? 'No python3 was found on PATH; name Python 3.13 with -Dpython'
+      : '-Dpython names @0@, which is not a Python interpreter'.format(python_name))
+  endif
+  if not python.language_version().version_compare('>=3.13')
+    error('Linda requires Python 3.13 or newer; @0@ is Python @1@'.format(
+      python.full_path(), python.language_version(),
+    ))
   endif
 else
   python = pymod.find_installation()
@@ -34,21 +48,29 @@ endif
 # The native libraries: NVDA's virtual buffer storage, and the engine's PipeWire sink and document
 # renderer; and the engine's key capture helper.
 prebuilt = get_option('prebuilt_libraries')
+native_targets = []
 if prebuilt != ''
-  foreach name : libraries + helpers
+  foreach name : libraries
     if not fs.is_file(prebuilt / name)
       error('-Dprebuilt_libraries names @0@, which holds no @1@'.format(prebuilt, name))
     endif
-    install_data(prebuilt / name, install_dir: pkglibdir, install_mode: 'rwxr-xr-x')
+    install_data(prebuilt / name, install_dir: pkglibdir, install_mode: 'rwxr-xr-x', install_tag: 'runtime')
   endforeach
+  helper_dir = get_option('prebuilt_helpers')
+  keyd_path = (helper_dir == '' ? prebuilt : helper_dir) / helper
+  if not fs.is_file(keyd_path)
+    error('No prebuilt key capture helper at @0@'.format(keyd_path))
+  endif
+  install_data(keyd_path, install_dir: pkglibexecdir, install_mode: 'rwxr-xr-x', install_tag: 'keyd')
 else
   add_languages('cpp', native: false, required: true)
   dependency('libpipewire-0.3')
   cargo = find_program('cargo')
+  subdir('engine')
 
   # Virtual buffer storage with the C interface in engine/vbuf. compat/ comes first on the
   # include path, so that its log.h stands in for common/log.h.
-  shared_library('nvdaVbuf',
+  vbuf = shared_library('nvdaVbuf',
     'engine/vbuf/vbufBase/storage.cpp',
     'engine/vbuf/vbufBase/utils.cpp',
     'engine/vbuf/vbufLinux.cpp',
@@ -69,24 +91,39 @@ else
   vendor = get_option('cargo_vendor_dir')
   vendor_args = vendor == '' ? [] : ['--vendor-dir', vendor]
   cargo_target = meson.current_build_dir() / 'cargo-target'
-  custom_target('engine',
-    output: ['libpwsink.so', 'libbre_vbuf.so'] + helpers,
+  engine = custom_target('engine',
+    output: ['libpwsink.so', 'libbre_vbuf.so', helper],
     command: [python, src / 'tools' / 'cargo-libraries', vendor_args, cargo, cargo_target, '@OUTDIR@'],
     console: true,
-    build_always_stale: true,
+    depend_files: cargo_sources,
     build_by_default: true,
     install: true,
-    install_dir: pkglibdir,
+    install_dir: [pkglibdir, pkglibdir, pkglibexecdir],
+    install_tag: ['runtime', 'runtime', 'keyd'],
     install_mode: 'rwxr-xr-x',
   )
+  native_targets = [vbuf, engine]
+  keyd_path = engine[2].full_path()
   test('engine core', python,
     args: [src / 'tools' / 'cargo-libraries', '--test', vendor_args, cargo.full_path(), cargo_target],
     suite: 'engine',
     timeout: 1800,
   )
+  pwmon = custom_target('pwmon',
+    output: 'pwmon',
+    command: [
+      python, src / 'tools' / 'cargo-libraries',
+      '--pwmon', vendor_args, cargo, cargo_target, '@OUTDIR@',
+    ],
+    console: true,
+    depend_files: cargo_sources,
+    depends: engine,
+    build_by_default: get_option('program') and fs.is_file(src / 'tests/linux/rig'),
+  )
 endif
 
 wine_dir = pkglibdir / 'wine'
+wine_dev_dir = ''
 wine_bin_files = [
   'nvdaControllerClient64.dll',
   'nvdaControllerClient32.dll',
@@ -102,11 +139,14 @@ wine_bin_files = [
 if get_option('wine_bridge')
   prebuilt_wine = get_option('prebuilt_wine')
   if prebuilt_wine != ''
+    wine_dev_dir = prebuilt_wine
     foreach name : wine_bin_files
       if not fs.is_file(prebuilt_wine / 'bin' / name)
         error('-Dprebuilt_wine names @0@, which holds no bin/@1@'.format(prebuilt_wine, name))
       endif
-      install_data(prebuilt_wine / 'bin' / name, install_dir: wine_dir / 'bin', install_mode: 'rwxr-xr-x')
+      install_data(prebuilt_wine / 'bin' / name,
+        install_dir: wine_dir / 'bin', install_mode: 'rwxr-xr-x', install_tag: 'wine',
+      )
     endforeach
     foreach archdir : ['bin64', 'bin32']
       if not fs.is_file(prebuilt_wine / archdir / 'nvdaControllerClient.dll')
@@ -116,6 +156,7 @@ if get_option('wine_bridge')
         prebuilt_wine / archdir / 'nvdaControllerClient.dll',
         install_dir: wine_dir / archdir,
         install_mode: 'rwxr-xr-x',
+        install_tag: 'wine',
       )
     endforeach
   else
@@ -123,21 +164,9 @@ if get_option('wine_bridge')
     find_program('x86_64-w64-mingw32-gcc')
     find_program('i686-w64-mingw32-gcc')
     find_program('widl')
-    wine_build = meson.current_build_dir() / 'wine'
-    custom_target('wine-bridge',
-      output: wine_bin_files,
-      command: [
-        'sh', '-c',
-        'make -C "$1" BUILD_DIR="$2" all && for f in ' + ' '.join(wine_bin_files) + '; do cp -f "$2/bin/$f" "$3/$f"; done',
-        'wine-bridge', src / 'wine', wine_build, '@OUTDIR@',
-      ],
-      console: true,
-      build_always_stale: true,
-      build_by_default: true,
-    )
-    meson.add_install_script(
-      make, '-C', src / 'wine', 'BUILD_DIR=' + wine_build, 'PREFIX=' + wine_dir, 'install',
-    )
+    wine_dev_dir = meson.current_build_dir() / 'wine'
+    subdir('wine')
+    native_targets += wine_target
   endif
 endif
 
@@ -147,7 +176,7 @@ if get_option('keyd_service')
   configure_file(
     input: 'linux/keyd/linda-keyd.service.in',
     output: 'linda-keyd.service',
-    configuration: {'KEYD': pkglibdir / 'linda-keyd'},
+    configuration: {'KEYD': pkglibexecdir / helper},
     install: true,
     install_dir: systemd_lib / 'systemd' / 'system',
   )
@@ -180,7 +209,11 @@ if get_option('program')
   # What it imports where it is there, and does without where it is not: pywayland reads the keymap a
   # Wayland compositor gives its clients, and without it a Wayland session's keys are read in the layout
   # the desktop's settings name.
-  optional_modules = ['pywayland']
+  optional_modules = {
+    'pywayland': 'in a Wayland session keys are read in the layout the desktop\'s settings name, not in the keymap the compositor compiled',
+    'brlapi': 'braille displays driven by BRLTTY are not available; BRLTTY\'s Python bindings must be built for this interpreter',
+    'libmathcat_py': 'math is not read with MathCAT; nix/mathcat.nix shows how to build MathCATForPython and its rules',
+  }
   module_probe = '''
 import importlib
 import sys
@@ -207,15 +240,31 @@ print("; ".join(missing))
   if probe.stdout().strip() != ''
     error('@0@ lacks @1@'.format(python.full_path(), probe.stdout().strip()))
   endif
-  optional_probe = run_command(python, '-c', module_probe, ' '.join(optional_modules), '', check: true)
-  if optional_probe.stdout().strip() != ''
-    warning('@0@ lacks @1@, so in a Wayland session keys are read in the layout the desktop\'s settings name, not in the keymap the compositor compiled'.format(python.full_path(), optional_probe.stdout().strip()))
+  foreach name, without : optional_modules
+    optional_probe = run_command(python, '-c', module_probe, name, '', check: true)
+    if optional_probe.stdout().strip() != ''
+      warning('@0@ lacks @1@, so @2@'.format(python.full_path(), optional_probe.stdout().strip(), without))
+    endif
+  endforeach
+
+  # NVDA's braille reads each table's language through louis.getTableInfo, which the Python bindings
+  # have, with the lou_free* functions it calls, from liblouis 3.35.0.
+  louis_minimum = '3.35.0'
+  louis_probe = run_command(python, '-c', '''
+import louis
+
+print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_freeTableInfo") else louis.version())
+''', check: true)
+  if louis_probe.stdout().strip() != 'ok'
+    error('@0@\'s louis module, for liblouis @1@, lacks getTableInfo, which braille needs; install liblouis @2@ or newer with the Python bindings of the same release'.format(
+      python.full_path(), louis_probe.stdout().strip(), louis_minimum,
+    ))
   endif
 
   dependency('atspi-2')
   icu = dependency('icu-uc')
-  louis = dependency('liblouis')
-  find_program('msgfmt')
+  louis = dependency('liblouis', version: '>=' + louis_minimum)
+  msgfmt = find_program('msgfmt')
 
   # NVDA's CLDR dictionaries: copied from nvda-cldr's generated tree, as NVDA ships them, or generated
   # by tools/cldrDictionaries.py from the CLDR data the distribution packages.
@@ -225,12 +274,11 @@ print("; ".join(missing))
     if not fs.is_dir(cldr / 'locale')
       error('-Dcldr_data names @0@, which is not a checkout of nvaccess/nvda-cldr\'s main-out branch: it holds no locale/LANG/cldr.dic'.format(cldr))
     endif
-    cldr_arguments = ['--cldr-dir', cldr]
-  elif fs.is_dir(cldr_annotations / 'annotations') and fs.is_dir(cldr_annotations / 'annotationsDerived')
-    cldr_arguments = ['--cldr-annotations', cldr_annotations]
-  else
+  elif not (fs.is_dir(cldr_annotations / 'annotations') and fs.is_dir(cldr_annotations / 'annotationsDerived'))
     error('@0@ holds no CLDR annotations to generate the symbol dictionaries from; install them (Debian\'s unicode-cldr-core, Fedora\'s cldr-emoji-annotation, Arch\'s unicode-cldr) and name their common directory with -Dcldr_annotations, or name a checkout of nvaccess/nvda-cldr\'s main-out branch with -Dcldr_data'.format(cldr_annotations))
   endif
+  subdir('linux/cldr')
+
   tables = get_option('louis_tables')
   if tables == ''
     tables = louis.get_variable(pkgconfig: 'tablesdir')
@@ -268,10 +316,7 @@ print("; ".join(missing))
 
   icu_major = icu.version().split('.')[0]
   icu_lib_dir = get_option('icu_lib_dir')
-  if icu_lib_dir == ''
-    icu_lib_dir = icu.get_variable(pkgconfig: 'libdir')
-  endif
-  if not fs.is_file(icu_lib_dir / 'libicuuc.so.' + icu_major)
+  if icu_lib_dir != '' and not fs.is_file(icu_lib_dir / 'libicuuc.so.' + icu_major)
     error('@0@ holds no libicuuc.so.@1@; name the directory that does with -Dicu_lib_dir'.format(icu_lib_dir, icu_major))
   endif
 
@@ -287,13 +332,17 @@ print("; ".join(missing))
     gdm_dir = '/usr/lib/linda-gdm'
     gdm_helper = gdm_dir / 'linda-set-gdm-autostart'
     user_units = '/usr/lib/systemd/user'
-    install_data('linux/gdm/linda-gdm.service', install_dir: user_units)
-    install_data('linux/gdm/linda-gdm.desktop', install_dir: '/usr/share/gdm/greeter/autostart')
+    install_data('linux/gdm/linda-gdm.service', install_dir: user_units, install_tag: 'runtime')
+    install_data('linux/gdm/linda-gdm.desktop',
+      install_dir: '/usr/share/gdm/greeter/autostart', install_tag: 'runtime',
+    )
     install_data('linux/gdm/50-linda.conf',
       install_dir: user_units / 'gnome-session@gnome-login.target.d',
+      install_tag: 'runtime',
     )
     install_data('linux/gdm/linda-set-gdm-autostart',
       install_dir: gdm_dir,
+      install_tag: 'runtime',
       install_mode: 'rwxr-xr-x',
     )
     configure_file(
@@ -301,22 +350,25 @@ print("; ".join(missing))
       output: 'io.github.mudb0y.linda.gdm.policy',
       configuration: {'HELPER': gdm_helper},
       install_dir: '/usr/share/polkit-1/actions',
+      install_tag: 'runtime',
     )
     # Capture the dependency paths of the selected Python, then use them explicitly at runtime
     # without processing site customization or .pth files in GDM.
     path_probe = 'import json, sys; print(json.dumps(sys.argv[1:] or sys.path))'
     path_literal = 'import json, sys; print(json.dumps(sys.argv[1]))'
     imports = run_command(python, '-I', '-c', path_probe, check: true).stdout().strip()
-    resources = [pkglibdir, espeak_data]
+    resources = [pkglibdir, espeak_data, tables]
     if espeak_library.startswith('/')
       resources += espeak_library
     endif
     if openevv != ''
       resources += openevv
     endif
-    foreach lib : ['libicuuc.so.', 'libicudata.so.', 'libicui18n.so.']
-      resources += icu_lib_dir / (lib + icu_major)
-    endforeach
+    if icu_lib_dir != ''
+      foreach lib : ['libicuuc.so.', 'libicudata.so.', 'libicui18n.so.']
+        resources += icu_lib_dir / (lib + icu_major)
+      endforeach
+    endif
     resource_paths = run_command(python, '-I', '-c', path_probe, resources, check: true).stdout().strip()
     configure_file(
       input: 'linux/gdm/launch.py.in',
@@ -328,46 +380,143 @@ print("; ".join(missing))
         'RESOURCES': resource_paths,
       },
       install_dir: gdm_dir,
+      install_tag: 'runtime',
     )
   endif
 
-  install_paths = configure_file(
+  install_config = configuration_data({
+    'ESPEAK_LIB': espeak_library,
+    'ESPEAK_DATA_DIR': espeak_data,
+    'ICU_LIB_DIR': icu_lib_dir,
+    'ICU_VERSION_MAJOR': icu_major,
+    'OPENEVV_DRIVER_DIR': openevv,
+    'LOUIS_TABLES_DIR': tables,
+  })
+  install_config.set_quoted('GDM_HELPER', gdm_helper)
+  install_config.set_quoted('LIB_DIR', pkglibdir)
+  install_config.set_quoted('DATA_DIR', appdir)
+  install_config.set_quoted('DOC_DIR', docsdir)
+  install_config.set_quoted('LOCALE_DIR', localedir)
+  install_config.set_quoted('CLDR_DIR', cldr_install_dir)
+  install_config.set_quoted('BINDIR', prefix / get_option('bindir'))
+  if get_option('wine_bridge')
+    install_config.set_quoted('WINE_DIR', wine_dir)
+  else
+    install_config.set('WINE_DIR', 'None')
+  endif
+  configure_file(
     input: 'linux/installPaths.py.in',
     output: 'installPaths.py',
-    configuration: {
-      'GDM_HELPER': gdm_helper,
-      'VBUF_LIB': pkglibdir / 'libnvdaVbuf.so',
-      'VBUF_ENGINE': pkglibdir / 'libbre_vbuf.so',
-      'PWSINK_LIB': pkglibdir / 'libpwsink.so',
-      'ESPEAK_LIB': espeak_library,
-      'ESPEAK_DATA_DIR': espeak_data,
-      'ICU_LIB_DIR': icu_lib_dir,
-      'ICU_VERSION_MAJOR': icu_major,
-      'OPENEVV_DRIVER_DIR': openevv,
-      'WINE_DIR_ENTRY': get_option('wine_bridge') ? '\t"LINDA_WINE_DIR": "' + wine_dir + '",\n' : '',
-    },
+    configuration: install_config,
+    install_dir: appdir / 'linuxPlatform',
+    install_tag: 'runtime',
   )
 
   # The user guide, the commands quick reference and the change log go beside the program's folder,
   # where NVDA looks for them when it runs from source.
-  artefacts = meson.current_build_dir() / 'artefacts'
   docs = meson.current_build_dir() / 'user_docs'
-  custom_target('artefacts',
+  built_artefacts = custom_target('artefacts',
     output: 'artefacts.stamp',
     command: [
-      python, src / 'tools' / 'build-artifacts',
-      '--out', artefacts,
+      python, '-B', src / 'tools' / 'build-artifacts',
       '--docs-out', docs,
       '--doc-languages', get_option('doc_languages'),
-      cldr_arguments,
-      '--louis-tables-dir', tables,
       '--stamp', '@OUTPUT@',
     ],
     build_always_stale: true,
     build_by_default: true,
   )
-  meson.add_install_script(python, src / 'tools' / 'install-tree', appdir, artefacts,
-    meson.current_build_dir() / 'installPaths.py', docs)
+  subdir('source')
+  install_data('linux/testHooks.py', install_dir: appdir / 'linuxPlatform', install_tag: 'runtime')
+  meson.add_install_script(python, src / 'tools' / 'install-tree', docsdir, docs,
+    install_tag: 'runtime',
+  )
+
+  subdir('linux/devenv')
+
+  if fs.is_file(src / 'tests/linux/test_applicationResources.py')
+    test('application resources', python,
+      args: ['-I', '-B', files('tests/linux/test_applicationResources.py')],
+      suite: 'portable',
+    )
+  endif
+
+  if fs.is_file(src / 'tests/linux/test_installPlan.py')
+    meson_cli = find_program('meson', required: false)
+    if meson_cli.found()
+      test('staged installation', python,
+        args: ['-I', '-B', files('tests/linux/test_installPlan.py'), meson_cli.full_path(), meson.current_build_dir()],
+        depends: [built_artefacts] + native_targets + catalogues + cldr_targets,
+        suite: 'packaging',
+        is_parallel: false,
+      )
+    endif
+  endif
+
+  # Use the same build paths for Meson tests and interactive development.
+  louis_lib_dir = louis.get_variable(pkgconfig: 'libdir')
+  build_env = environment({
+    'LINDA_TEST_APP_DIR': src / 'source',
+    'LINDA_BUILD_CONFIG_DIR': meson.current_build_dir(),
+    'LINDA_DATA_DIRS': (src / 'source') + ':' + src,
+    'LINDA_LOCALE_DIR': meson.current_build_dir() / 'source' / 'locale',
+    'LINDA_CLDR_DIR': cldr_build_dir,
+    'LINDA_DOC_DIR': docs,
+    'LINDA_RIG_PYTHON': python.full_path(),
+    'LINDA_TEST_KEYD': keyd_path,
+    'LINDA_LIB_DIR': prebuilt == '' ? meson.current_build_dir() : prebuilt,
+    'LINDA_ESPEAK_LIB': espeak_library,
+    'LINDA_ESPEAK_DATA_DIR': espeak_data,
+    'LINDA_ICU_LIB_DIR': icu_lib_dir,
+    'LINDA_ICU_VERSION_MAJOR': icu_major,
+    'LINDA_OPENEVV_DRIVER_DIR': openevv,
+    'LINDA_NVDA_CLDR_DIR': cldr,
+    'LINDA_CLDR_ANNOTATIONS_DIR': cldr == '' ? cldr_annotations : '',
+    'LINDA_LOUIS_TABLES_DIR': tables,
+    'LINDA_LIBLOUIS_VERSION': louis.version(),
+    'LINDA_LOUIS_LIB_DIR': louis_lib_dir,
+  })
+  # Name each library too: the per-library variables win over LINDA_LIB_DIR, and the Nix dev shell
+  # exports them for its own build, which would otherwise be loaded in place of this one.
+  lib_dir = prebuilt == '' ? meson.current_build_dir() : prebuilt
+  build_env.set('LINDA_VBUF_LIB', lib_dir / 'libnvdaVbuf.so')
+  build_env.set('LINDA_VBUF_ENGINE', lib_dir / 'libbre_vbuf.so')
+  build_env.set('LINDA_PWSINK_LIB', lib_dir / 'libpwsink.so')
+  if wine_dev_dir != ''
+    build_env.set('LINDA_WINE_DIR', wine_dev_dir)
+  endif
+  if prebuilt == ''
+    build_env.set('LINDA_PWMON', pwmon.full_path())
+  endif
+  python_bin = fs.parent(python.full_path())
+  build_env.prepend('PATH', [dev_bin_dir, python_bin])
+  build_env.prepend('LD_LIBRARY_PATH', louis_lib_dir)
+  meson.add_devenv(build_env)
+
+  rig = find_program('tests/linux/rig', required: get_option('rig_tests'))
+  if rig.found()
+    # Tests rebuild processes, launch private desktops and check timing in those sessions.
+    test('Python unit tests', rig,
+      args: [python.full_path(), files('tests/linux/rununittests.py')], env: build_env,
+      depends: [built_artefacts] + native_targets + catalogues + cldr_targets, workdir: src, suite: 'linux-unit',
+      is_parallel: false, timeout: 300,
+    )
+    has_pytest = run_command(python, '-c', 'import pytest', check: false).returncode() == 0
+    if has_pytest
+      test('Linux harness', rig,
+        args: [python.full_path(), '-m', 'pytest', '-q', files('tests/linux/test_harness.py')],
+        env: build_env, depends: [built_artefacts] + native_targets + catalogues + cldr_targets,
+        workdir: src, suite: 'linux-rig', is_parallel: false, timeout: 300,
+      )
+      if prebuilt == ''
+        test('PipeWire playback', rig,
+          args: [python.full_path(), '-m', 'pytest', '-q', 'tests/linux/test_pipewireSink.py::test_everyFormatIsHeardAtItsLevel'],
+          env: build_env, depends: [built_artefacts, pwmon] + native_targets + catalogues + cldr_targets,
+          workdir: src, suite: 'linux-audio', is_parallel: false, timeout: 180,
+        )
+      endif
+    endif
+  endif
 
   # NVDA's View licence item reads it from beside the program's folder when it runs from source,
   # which on Linux it always does.
@@ -378,22 +527,23 @@ print("; ".join(missing))
   install_data('linux/io.github.mudb0y.linda.metainfo.xml', install_dir: get_option('datadir') / 'metainfo')
   install_man('linux/linda.1', 'linux/linda-say.1')
 
-  foreach name, arguments : {'linda': '', 'linda-say': ' say'}
-    configure_file(
-      input: 'linux/launcher.in',
-      output: name,
-      configuration: {'PYTHON': python.full_path(), 'APPDIR': appdir, 'ARGUMENTS': arguments},
-      install: true,
-      install_dir: get_option('bindir'),
-      install_mode: 'rwxr-xr-x',
-    )
-  endforeach
+  configure_file(
+    input: 'linux/launcher.in',
+    output: 'linda',
+    configuration: {'PYTHON': python.full_path(), 'APPDIR': appdir},
+    install: true,
+    install_dir: get_option('bindir'),
+    install_mode: 'rwxr-xr-x',
+  )
 endif
 
 ruff = find_program('ruff', required: false)
 if ruff.found()
   # As the dev shell checks the tree, with the scripts in tools/, which have no .py suffix.
   tools = ['tools/build-artifacts', 'tools/cargo-libraries', 'tools/install-tree']
+  if fs.is_file(src / 'tests/linux/rig-build-mounts')
+    tools += ['tests/linux/rig-build-mounts']
+  endif
   test('ruff check', ruff, args: ['check', '--no-cache', '.', tools], workdir: src, suite: 'lint')
   test('ruff format', ruff, args: ['format', '--check', '--no-cache', '.', tools], workdir: src, suite: 'lint')
 endif
