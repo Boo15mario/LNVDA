@@ -13,8 +13,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from atspiSession import CONFIG, STARTUP_TIMEOUT, Reader
+from atspiSession import startApp as _startApp
 from desktopSession import PREFIX_MARK, DesktopSession
-from test_atspiObjects import CONFIG, STARTUP_TIMEOUT, Reader, _startApp
 
 TITLE = "First letter window"
 #: Seconds after which the next character starts a new search: NVDAObjects.AtSpi.typeAhead.TIMEOUT, and
