@@ -303,9 +303,7 @@ def run(ground: "Ground") -> None:
 		# E9 found KWin and plasmashell on the bus once a reader claims it, and the greeter is a Qt
 		# program that starts after Linda's claim. A key that is no character wakes it without typing
 		# into it.
-		figures["the lock screen"] = lockScreen.run(
-			ground, keyboard, promptIsRead=True, raisePrompt=["KEY_LEFTCTRL"]
-		)
+		figures["the lock screen"] = lockScreen.run(ground, keyboard, raisePrompt=["KEY_LEFTCTRL"])
 		with ground.subtest("neither password is in Linda's log or the helper's journal"):
 			figures["the password's occurrences"] = assertPasswordAbsent(ground)
 			texts = {

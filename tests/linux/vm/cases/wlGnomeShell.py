@@ -357,7 +357,7 @@ def run(ground: "Ground") -> None:
 		keyring(ground, keyboard, figures)
 		# E9 found gnome-shell on the bus. A key that is no character brings the password field up over
 		# the clock without typing into it.
-		lock = lockScreen.run(ground, keyboard, promptIsRead=True, raisePrompt=["KEY_LEFTCTRL"])
+		lock = lockScreen.run(ground, keyboard, raisePrompt=["KEY_LEFTCTRL"])
 		figures["the lock screen"] = lock
 		with ground.subtest("the calendar the shell builds for the lock screen is not taken for a switcher"):
 			# Its day buttons, which the shell selects as it builds the calendar.

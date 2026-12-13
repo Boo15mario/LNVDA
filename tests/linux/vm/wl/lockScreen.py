@@ -1,8 +1,7 @@
 """The locked session on a Wayland desktop, with Linda started by the session's autostarted runner and
 its keys taken by linda-keyd, which the cases wlGnomeShell and wlPlasmaShell run after the shell's
-other prompts: Linda says the session is locked, reads the unlock prompt where the shell is on the
-accessibility bus and says nothing more where it is not, speaks none of the password typed there
-through the helper, and says the session is unlocked once it is. A page in browse mode lies below the
+other prompts: Linda says the session is locked, reads the unlock prompt, speaks none of the password
+typed there through the helper, and says the session is unlocked once it is. A page in browse mode lies below the
 lock: its quick navigation keys are Linda's before the lock and again after it, and while the session
 is locked they reach the prompt, which only accepts the password if each of its letters did.
 
@@ -302,20 +301,11 @@ def waitForField(ground: "Ground", since: "Mark") -> None:
 		) from None
 
 
-def run(
-	ground: "Ground",
-	keyboard: "FakeKeyboard",
-	*,
-	promptIsRead: bool,
-	raisePrompt: list[str],
-	promptFault: str | None = None,
-) -> dict:
+def run(ground: "Ground", keyboard: "FakeKeyboard", *, raisePrompt: list[str]) -> dict:
 	"""The lock's subtests on one desktop, with MARKER the user's password and Linda started with
-	LINDA_SETTINGS on the kernel route, holding keyboard, a uhid keyboard. promptIsRead says whether the
-	shell probe found the desktop's lock screen on the accessibility bus; raisePrompt is the keys that
-	bring up its password field once the lock screen shows, typed through the helper; promptFault
-	names a fault, where there is one today, that keeps Linda from reading the field all the same.
-	Answers the figures for the log."""
+	LINDA_SETTINGS on the kernel route, holding keyboard, a uhid keyboard. raisePrompt is the keys that
+	bring up the lock screen's password field once it shows, typed through the helper. Answers the
+	figures for the log."""
 	figures: dict = {}
 	assert ground.lindaLogRecords(KERNEL_ROUTE), "Linda is not on the kernel route"
 	session = activeSession(ground)
@@ -346,20 +336,10 @@ def run(
 		figures["E10 decision"] = decision
 		ground.machine.log(f"E10 the monitor: {decision}")
 
-	with ground.subtest(
-		"the unlock prompt is read where the shell is on the bus, and Linda is silent where not"
-	):
+	with ground.subtest("the unlock prompt is read"):
 		if raisePrompt:
 			keyboard.tap(*raisePrompt)
-		if promptIsRead:
-			if promptFault is None:
-				waitForField(ground, lockMark)
-			else:
-				with ground.expectedFailure(promptFault):
-					waitForField(ground, lockMark)
-		else:
-			ground.settle(5)
-			assert [text for _t, text in ground.speech(lockMark)] == [LOCKED], ground.speech(lockMark)
+		waitForField(ground, lockMark)
 		ground.settle(1)
 		figures["the prompt"] = [text for _t, text in ground.speech(lockMark)]
 		ground.machine.log(f"the unlock prompt, as Linda read it: {figures['the prompt']}")
@@ -378,8 +358,6 @@ def run(
 		leaked = [s for s in figures["logged while typing"] if any(q in s.lower() for q in quoted)]
 		assert not leaked, leaked
 		ground.machine.log(f"Linda said while the password was typed: {figures['while typing']}")
-		if not promptIsRead:
-			assert figures["while typing"] == [], figures["while typing"]
 
 	with ground.subtest("browse capture is dormant while locked: the page has none of the keys"):
 		assert len(ground.lindaLogRecords(OFF_MODE)) > offBefore, ground.lindaLogTail()
