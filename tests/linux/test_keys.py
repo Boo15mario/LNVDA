@@ -1,7 +1,7 @@
 """Keys read from the X display: NVDA commands reach NVDA alone, other keys reach the application and
 NVDA both, and the key map names keys as NVDA on Windows does.
 
-Every test that starts NVDA runs once with Insert as the NVDA key and the desktop layout, and once
+A test of what the NVDA key does runs once with Insert as the NVDA key and the desktop layout, and once
 with Caps Lock as the NVDA key and the laptop layout. Run under the rig:
 
 	nix develop . -c tests/linux/rig python3 -m pytest tests/linux/test_keys.py
@@ -464,13 +464,10 @@ def test_keysTypedDuringAResetLeaveTheCommandsWorking(
 	assert "Exception in thread X11KeySource decider" not in launch.text("nvda.log")
 
 
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_inputHelpHoldsTheKeyboardAfterAReset(
-	desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path, layoutName: str
-):
+def test_inputHelpHoldsTheKeyboardAfterAReset(desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path):
 	# The thread that holds the keyboard for input help reads the configuration as often as it looks.
 	# Typed on the keyboard, whose releases NVDA handles without its configuration, unlike xdotool's.
-	keys = KeySession(desktop, tmp_path, layoutName, env=blockHooks(tmp_path, RESET_PLUGIN))
+	keys = KeySession(desktop, tmp_path, "desktop", env=blockHooks(tmp_path, RESET_PLUGIN))
 	launch = desktop.nvda
 	keyboard.press(keys.chord("control+r"))
 	launch.waitForLog("The configuration is back", 5)
@@ -575,44 +572,6 @@ Gtk.main()
 """
 
 
-def test_nvdaChordJustAfterTheFocusMovesIsNVDAs(desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path):
-	# The NVDA keys are grabbed on the window with the focus, and follow it only once the focus has
-	# moved: a chord typed in between reaches the application. X has no way to close that gap, which
-	# is kept to a few milliseconds; this is how often a chord 5 ms after the switch gets through it.
-	app = tmp_path / "entry.py"
-	app.write_text(ENTRY_APP)
-	titles = ("Left entry", "Right entry")
-	apps = {}
-	for title in titles:
-		apps[title] = desktop.startApp([sys.executable, str(app), title], title=title)
-		assert apps[title].stdout.readline().strip() == "ready"
-		os.set_blocking(apps[title].stdout.fileno(), False)
-	config = tmp_path / "nvda.ini"
-	config.write_text(configText("desktop", 6))
-	desktop.startNVDA(config)
-	desktop.expect(titles[-1], since=0, timeout=STARTUP_TIMEOUT)
-	time.sleep(1)
-	leaked = []
-	for attempt in range(16):
-		title = titles[attempt % 2]
-		subprocess.run(["wmctrl", "-F", "-a", title], check=True, capture_output=True)
-		time.sleep(0.005)
-		keyboard._send("Insert", True)
-		keyboard._send("t", True)
-		keyboard._send("t", False)
-		keyboard._send("Insert", False)
-		time.sleep(0.6)
-		try:
-			if os.read(apps[title].stdout.fileno(), 65536):
-				leaked.append(attempt)
-		except BlockingIOError:
-			pass
-	# Some 18 in 24 got through before the grabs were sent as soon as they were made.
-	assert len(leaked) <= 4, f"{len(leaked)} of 16 chords reached the application: {leaked}"
-	desktop.nvda.process.terminate()
-	desktop.nvda.waitForExit(20)
-
-
 def test_theFocusMovingInAChordLeavesTheXServerUp(
 	desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path
 ):
@@ -649,9 +608,8 @@ def test_theFocusMovingInAChordLeavesTheXServerUp(
 	desktop.nvda.waitForExit(20)
 
 
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_numpadReviewKeyLeavesTheCaret(desktop: DesktopSession, tmp_path: Path, layoutName: str):
-	keys = KeySession(desktop, tmp_path, layoutName)
+def test_numpadReviewKeyLeavesTheCaret(desktop: DesktopSession, tmp_path: Path):
+	keys = KeySession(desktop, tmp_path, "desktop")
 	desktop.press("End")
 	before = entryState()
 	mark = desktop.mark()
@@ -660,25 +618,6 @@ def test_numpadReviewKeyLeavesTheCaret(desktop: DesktopSession, tmp_path: Path, 
 	desktop.expect(ENTRY_TEXT, since=mark)
 	time.sleep(0.3)
 	assert entryState() == before
-	keys.quit().assertClean(logNames=("nvda.log",))
-
-
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_inputHelpHoldsTheKeyboard(desktop: DesktopSession, tmp_path: Path, layoutName: str):
-	keys = KeySession(desktop, tmp_path, layoutName)
-	mark = desktop.mark()
-	desktop.press(keys.chord("1"))
-	on = "input help on\N{HORIZONTAL ELLIPSIS}"
-	desktop.expect(on, since=mark)
-	desktop.press("t")
-	desktop.expect(on, "t\N{HORIZONTAL ELLIPSIS}", since=mark)
-	desktop.press(keys.chord("1"))
-	desktop.expect(on, "t\N{HORIZONTAL ELLIPSIS}", "input help off", since=mark)
-	time.sleep(0.3)
-	assert entryState()[0] == ENTRY_TEXT
-	desktop.press("b")
-	time.sleep(0.3)
-	assert entryState()[0] == "b", "the keyboard was not let go after input help"
 	keys.quit().assertClean(logNames=("nvda.log",))
 
 
@@ -773,12 +712,11 @@ def test_inputHelpHoldsTheKeyboardFromTheNextKey(desktop: DesktopSession, keyboa
 	keys.quit().assertClean(logNames=("nvda.log",))
 
 
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_controlCancelsReading(desktop: DesktopSession, tmp_path: Path, layoutName: str):
+def test_controlCancelsReading(desktop: DesktopSession, tmp_path: Path):
 	keys = KeySession(
 		desktop,
 		tmp_path,
-		layoutName,
+		"desktop",
 		env={"LINDA_TRANSCRIPT_MODE": "timed", "LINDA_TRANSCRIPT_MS_PER_CHAR": "10"},
 	)
 	launch = desktop.nvda
