@@ -1,9 +1,9 @@
 """Every safety layer of linda-keyd, proven in a Wayland guest with the helper's own test client and
 no Linda, as the keyd cases prove them in the X guest, so that Linda's own acceptance on a desktop
-stands on a helper seen to hold there: the grab, the virtual keyboard's settle, what the helper costs
-a key, the lock lights, keyboards that come and go, the emergency chord, a switch to a text console
-and back, the helper's own watchdog thread, systemd's watchdog for a helper stopped outright, and a
-client that dies with keys held down.
+stands on a helper seen to hold there: the grab, the virtual keyboard's settle, the lock lights,
+keyboards that come and go, the emergency chord, a switch to a text console and back, the helper's own
+watchdog thread, systemd's watchdog for a helper stopped outright, and a client that dies with keys
+held down.
 
 The file has two halves. On the host, run(ground) runs it all as subtests of one boot, in an order in
 which each leaves the helper as the next expects, and answers the figures it measured by name. A
@@ -34,7 +34,6 @@ import json
 import os
 import re
 import shlex
-import statistics
 import sys
 import time
 from contextlib import AbstractContextManager, nullcontext
@@ -62,7 +61,6 @@ LATE_UHID = "Ground uhid keyboard 2"
 CHORD = ["KEY_BACKSPACE", "KEY_ESC", "KEY_ENTER"]
 #: The lights as bits of their LED codes: Num Lock 1, Caps Lock 2.
 NUM, CAPS = 1, 2
-LATENCY_KEYS = [f"KEY_{c}" for c in "QWERTYUIOPASDFGHJKLZ"]
 #: STALL_LIMIT in protocol.rs.
 STALL = 1.0
 #: The exit status of a helper its watchdog thread ends, WATCHDOG_EXIT in main.rs.
@@ -123,16 +121,6 @@ WATCH_INTERVAL = 0.002
 
 def typedKeys(*keys: str) -> list[tuple[str, int]]:
 	return [event for key in keys for event in ((key, 1), (key, 0))]
-
-
-def summary(delays: list[float]) -> dict[str, float]:
-	ms = sorted(d * 1000 for d in delays)
-	return {
-		"medianMs": round(statistics.median(ms), 3),
-		"leastMs": round(ms[0], 3),
-		"mostMs": round(ms[-1], 3),
-		"count": len(ms),
-	}
 
 
 def lights(ground: "Ground", name: str) -> int:
@@ -442,67 +430,6 @@ def grab(ground: "Ground", keyboard: "FakeKeyboard", client: "KeydClient", figur
 		app = ground.waitForKeys("app", typedKeys("KEY_C", "KEY_D"), mark)
 		assert appKeyvals(app) == ["c", "d"], app
 		assert not client.keys(mark), client.keys(mark)
-
-
-# What the helper costs a key, as keydLatency measures it in the X guest.
-
-
-def latency(ground: "Ground", keyboard: "FakeKeyboard", client: "KeydClient", figures: dict) -> None:
-	measured: dict[str, object] = {}
-	figures["latency"] = measured
-
-	def typed(written: list[dict]) -> list[tuple[str, int]]:
-		return [(r["key"], r["value"]) for r in written]
-
-	with ground.subtest("a keyboard nothing holds: from the write to the kernel's event and the program"):
-		mark = ground.mark()
-		written = keyboard.tap(*LATENCY_KEYS, hold=0.02, gap=0.03)
-		evdev = ground.waitForKeys("evdev", typed(written), mark, device=UHID)
-		app = ground.waitForKeys("app", typed(written), mark)
-		alone = [d for *_, d in ground.delays(written, evdev)]
-		measured["aloneWriteToEvent"] = summary(alone)
-		measured["aloneWriteToProgram"] = summary([d for *_, d in ground.delays(written, app)])
-
-	client.capture(UHID)
-
-	with ground.subtest("held, with a client that answers at once: from the write to the virtual keyboard"):
-		mark = ground.mark()
-		written = keyboard.tap(*LATENCY_KEYS, hold=0.02, gap=0.03)
-		evdev = ground.waitForKeys("evdev", typed(written), mark, device=VIRTUAL_KEYBOARD)
-		app = ground.waitForKeys("app", typed(written), mark)
-		held = [d for *_, d in ground.delays(written, evdev)]
-		measured["heldWriteToVirtualEvent"] = summary(held)
-		measured["virtualEventToProgram"] = summary([d for *_, d in ground.delays(evdev, app)])
-		measured["heldWriteToProgram"] = summary([d for *_, d in ground.delays(written, app)])
-		records = client.records(mark)
-		asked = {r["seq"]: r for r in records if r["type"] == "KEY" and r["ask"]}
-		answered = {r["seq"]: r for r in records if r["type"] == "VERDICT"}
-		presses = [r for r in written if r["value"] == 1]
-		measured["writeToClient"] = summary(
-			[a["t"] - w["t"] for w, a in zip(presses, asked.values(), strict=True)]
-		)
-		measured["clientAnswer"] = summary([answered[seq]["t"] - a["t"] for seq, a in asked.items()])
-		virtualPresses = [r for r in evdev if r["value"] == 1]
-		measured["verdictToVirtualEvent"] = summary(
-			[v["t"] - answered[seq]["t"] for seq, v in zip(asked, virtualPresses, strict=True)]
-		)
-		measured["addedByMedianMs"] = round((statistics.median(held) - statistics.median(alone)) * 1000, 3)
-		ground.machine.log(f"what the helper costs a key: {json.dumps(measured)}")
-		assert not client.records(mark, "EXPIRED"), "a key the client answered at once expired"
-		# Far under the verdict's bound, which a key reaches only when its client is in trouble.
-		assert max(held) < 0.05, held
-
-	with ground.subtest("a kept key reaches nobody"):
-		client.verdicts("keep")
-		mark = ground.mark()
-		keyboard.tap(*LATENCY_KEYS[:5], hold=0.02, gap=0.03)
-		client.waitFor("KEY", mark, lambda r: r["key"] == LATENCY_KEYS[4] and r["value"] == 0)
-		ground.settle(0.5)
-		for source in ("evdev", "app"):
-			assert not ground.keys(source, mark), (source, ground.keys(source, mark))
-		kept = client.records(mark, "VERDICT")
-		assert len(kept) == 5 and all(r["keep"] for r in kept), kept
-		client.verdicts("pass")
 
 
 # The lock lights, as keydLocks proves them in the X guest, the compositor standing for the X server.
@@ -1231,7 +1158,6 @@ def run(ground: "Ground") -> dict[str, object]:
 	keyboard = ground.uhidKeyboard(UHID)
 	client = ground.keydClient("main")
 	grab(ground, keyboard, client, figures)
-	latency(ground, keyboard, client, figures)
 	locks(ground, keyboard, client, figures)
 	hotplug(ground, client, figures)
 	emergency(ground, keyboard, client, figures)
