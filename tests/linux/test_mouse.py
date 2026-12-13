@@ -20,8 +20,8 @@ import harness
 import pytest
 import webSession
 from desktopSession import DesktopSession
+from keySession import LAYOUTS, configText
 from test_inputAtRest import OBJECTS, PRELUDE
-from test_keys import LAYOUTS, configText
 from Xlib import X, display
 from Xlib.ext import xtest
 

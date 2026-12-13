@@ -29,9 +29,9 @@ import pytest
 import waylandKeyboard
 from desktopSession import DesktopSession
 from keydStandIn import StandIn
+from keySession import STARTUP_TIMEOUT, configText
 from test_deletedCharacter import findField
 from test_desktopLayout import noSystemBus, standIn
-from test_keys import STARTUP_TIMEOUT, configText
 from waylandSession import (
 	HINT,
 	OWNER_CHILD,

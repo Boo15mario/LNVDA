@@ -24,7 +24,7 @@ import keydStandIn
 import pytest
 from desktopSession import DesktopSession
 from keydStandIn import StandIn
-from test_keys import STARTUP_TIMEOUT, configText
+from keySession import STARTUP_TIMEOUT, configText
 
 #: Typed into the password entry, and never to be spoken or logged.
 MARKER = "qxzvbjwkpm"

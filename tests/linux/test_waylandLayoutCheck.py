@@ -25,8 +25,8 @@ import harness
 import pytest
 from desktopSession import DesktopSession
 from keydStandIn import StandIn
+from keySession import STARTUP_TIMEOUT, configText
 from test_deletedCharacter import findField
-from test_keys import STARTUP_TIMEOUT, configText
 from waylandSession import WINDOW_TITLE, typeInto
 
 #: The line as the source has it, and as Linda says it.

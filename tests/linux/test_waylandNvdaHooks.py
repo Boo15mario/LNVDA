@@ -24,7 +24,7 @@ import keydStandIn
 import pytest
 from desktopSession import DesktopSession
 from keydStandIn import StandIn
-from test_keys import STARTUP_TIMEOUT, configText
+from keySession import STARTUP_TIMEOUT, configText
 
 WAYLAND = "Not available in this Wayland session."
 CLICK = "Linda cannot click here"

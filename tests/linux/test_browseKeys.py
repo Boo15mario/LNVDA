@@ -20,6 +20,7 @@ import harness
 import pytest
 import webSession
 from desktopSession import PREFIX_MARK, DesktopSession
+from keySession import Keyboard
 from keysPage import (
 	BLOCK_SECONDS,
 	BUFFER_BOUND,
@@ -37,7 +38,6 @@ from keysPage import (
 	step,
 	waitForCapture,
 )
-from test_keys import Keyboard
 
 #: Seconds the X server held a captured key for before it was replayed without NVDA's answer, as the
 #: key source has it, and how much later a key may arrive than that.

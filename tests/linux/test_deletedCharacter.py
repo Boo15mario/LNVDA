@@ -21,8 +21,8 @@ import desktopSession
 import pytest
 import webSession
 from desktopSession import DesktopSession
+from keySession import Keyboard
 from test_atspiText import WINDOW_TITLE, TextSession
-from test_keys import Keyboard
 
 #: Characters that all differ, so that every announcement names one place in the text.
 DISTINCT = "abcdefghijklmnopqrstuvwxyząćęłńóśźż0123456789"

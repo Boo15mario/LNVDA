@@ -27,7 +27,7 @@ import pytest
 import waylandSession
 from desktopSession import PREFIX_MARK, DesktopSession
 from keydStandIn import StandIn
-from test_keys import STARTUP_TIMEOUT, configText
+from keySession import STARTUP_TIMEOUT, configText
 from waylandSession import HINT, LOST, WINDOW_TITLE, lindaSays, runRouteChild, typeInto
 
 ABSENT = (

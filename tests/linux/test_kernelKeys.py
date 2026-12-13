@@ -17,7 +17,7 @@ import harness
 import pytest
 from desktopSession import DesktopSession
 from keydStandIn import StandIn, code, virtualKeyboardName
-from test_keys import ENTRY_TEXT, LAYOUTS, STARTUP_TIMEOUT, configText, entryState, waitForEntry
+from keySession import ENTRY_TEXT, LAYOUTS, STARTUP_TIMEOUT, configText, entryState, waitForEntry
 
 #: Seconds within which the helper must have a verdict, which it passes a press on after.
 VERDICT_TIMEOUT = 0.1

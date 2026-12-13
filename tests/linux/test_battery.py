@@ -15,7 +15,7 @@ from pathlib import Path
 import harness
 import pytest
 from desktopSession import DesktopSession
-from test_keys import configText
+from keySession import configText
 
 STARTUP_TIMEOUT = 60.0
 STAND_IN = harness.HERE / "fixtures" / "upower.py"
