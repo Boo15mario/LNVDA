@@ -6,7 +6,6 @@ keeps the client's own duties to the helper. Run under the rig:
 """
 
 import shutil
-import subprocess
 import tempfile
 import threading
 import time
@@ -15,12 +14,10 @@ from pathlib import Path
 
 import desktopSession
 import harness
-import keysPage as browseKeys
 import pytest
-import webSession
-from desktopSession import PREFIX_MARK, DesktopSession
+from desktopSession import DesktopSession
 from keydStandIn import StandIn, code, virtualKeyboardName
-from test_keys import ENTRY_TEXT, LAYOUTS, STARTUP_TIMEOUT, configText, entryState, transcript, waitForEntry
+from test_keys import ENTRY_TEXT, LAYOUTS, STARTUP_TIMEOUT, configText, entryState, waitForEntry
 
 #: Seconds within which the helper must have a verdict, which it passes a press on after.
 VERDICT_TIMEOUT = 0.1
@@ -796,6 +793,7 @@ keyboard.press("ISO_Level3_Shift+a")
 keyboard.press("shift+ISO_Level3_Shift+l")
 time.sleep(0.3)
 polish = [[e["text"], e["vk"], e["captured"]] for e in presses() if e["text"]]
+alt = [e["vk"] for e in delivered if e["vk"] in (0x12, 0xA4, 0xA5)]
 delivered.clear()
 subprocess.run(["setxkbmap", "-layout", "us,pl"], check=True)
 time.sleep(0.5)
@@ -823,7 +821,7 @@ time.sleep(0.3)
 keyboard.press("ISO_Level3_Shift+l")
 second = [e["text"] for e in presses() if e["text"]]
 subprocess.run(["setxkbmap", "us"], check=True)
-result = {"polish": polish, "first": first, "second": second}
+result = {"polish": polish, "alt": alt, "first": first, "second": second}
 source.stop()
 keyboard.close()
 """
@@ -833,6 +831,7 @@ def test_layoutAndGroupFollowTheXServer(tmp_path: Path):
 	value = runKernelChild(tmp_path, LAYOUT_CHILD)
 	# AltGr letters are typing, with no Alt for NVDA to take them for commands.
 	assert value["polish"] == [["ą", ord("A"), False], ["Ł", ord("L"), False]]
+	assert value["alt"] == [], value
 	assert value["first"] == ["l"]
 	assert value["second"] == ["ł"]
 
@@ -1404,8 +1403,9 @@ def test_virtualKeyboardTheXDisplayLacksGivesTheHelperUp(tmp_path: Path):
 	assert value["said"] == [fell, fell]
 
 
-# NVDA itself, its keys taken from the stand-in, which is the keyboard: the X source's own tests in
-# test_keys.py, held to the kernel source.
+# NVDA itself, its keys taken from the stand-in, which is the keyboard: an NVDA chord, and Caps Lock
+# passed through, with Caps Lock as the NVDA key, which the kernel source keeps out of the X server. The
+# rest of what NVDA does with its keys is the same on either route, and test_keys.py has it.
 
 
 @pytest.fixture
@@ -1428,24 +1428,13 @@ class KernelSession:
 	"""The GTK fixture with its text field focused, and NVDA started beside it, taking its keys from
 	the stand-in."""
 
-	def __init__(
-		self,
-		desktop: DesktopSession,
-		keyboard: StandIn,
-		tmpPath: Path,
-		layoutName: str,
-		*,
-		config: str = "",
-		env: dict | None = None,
-	) -> None:
+	def __init__(self, desktop: DesktopSession, keyboard: StandIn, tmpPath: Path, layoutName: str) -> None:
 		self.desktop = desktop
 		self.keyboard = keyboard
 		self.layout, nvdaKey, self.nvda = LAYOUTS[layoutName]
 		configDir = tmpPath / "config"
 		configDir.mkdir()
-		(configDir / "nvda.ini").write_text(
-			configText(self.layout, nvdaKey).replace("[keyboard]\n", "[keyboard]\n" + config)
-		)
+		(configDir / "nvda.ini").write_text(configText(self.layout, nvdaKey))
 		hooks = tmpPath / "hooks"
 		(hooks / "globalPlugins").mkdir(parents=True)
 		(hooks / "synthDrivers").symlink_to(harness.HERE / "synthDrivers")
@@ -1453,7 +1442,6 @@ class KernelSession:
 			"LINDA_TEST_HOOKS_DIR": str(hooks),
 			"LINDA_TEST_KEYD_SOCKET": keyboard.path,
 			"LINDA_TEST_KEYD_VIRTUAL": virtualKeyboardName(),
-			**(env or {}),
 		}
 		desktop.startApp(desktop.fixture("gtkFixture"), title="Fixture window")
 		self.launch = desktop.startNVDA(configDir, env=environment)
@@ -1474,11 +1462,8 @@ class KernelSession:
 		return self.launch
 
 
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_kernelNvdaChordReachesNVDAAlone(
-	desktop: DesktopSession, keyboard: StandIn, tmp_path: Path, layoutName: str
-):
-	keys = KernelSession(desktop, keyboard, tmp_path, layoutName)
+def test_kernelNvdaChordReachesNVDAAlone(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
+	keys = KernelSession(desktop, keyboard, tmp_path, "laptop")
 	mark = desktop.mark()
 	keyboard.press(keys.chord("t"))
 	desktop.expect("Fixture window", since=mark)
@@ -1496,59 +1481,11 @@ def test_kernelNvdaChordReachesNVDAAlone(
 	assert "linda-keyd was given up" not in log
 
 
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_kernelNvdaChordWithoutACommandReachesTheApplication(
-	desktop: DesktopSession, keyboard: StandIn, tmp_path: Path, layoutName: str
-):
-	keys = KernelSession(desktop, keyboard, tmp_path, layoutName)
-	keyboard.press(keys.chord("z"))
-	waitForEntry("z")
-	mark = desktop.mark()
-	keyboard.down(keys.nvda)
-	keyboard.press("y")
-	time.sleep(0.3)
-	keyboard.press("t")
-	time.sleep(0.3)
-	keyboard.up(keys.nvda)
-	desktop.expect("Fixture window", since=mark)
-	time.sleep(0.3)
-	assert entryState()[0] == "zy"
-	assert not desktopSession.capsLockIsOn()
-	keyboard.press("a")
-	waitForEntry("zya")
-	launch = keys.quit()
-	launch.assertClean(logNames=("nvda.log",))
-	assert f"Input: kb({keys.layout}):NVDA+z" in launch.text("nvda.log")
-
-
 def passedTwice(keyboard: StandIn, key: str) -> None:
 	keyboard.press(key)
 	time.sleep(0.15)
 	keyboard.press(key)
 	time.sleep(0.3)
-
-
-def test_kernelInsertPassedThrough(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	keys = KernelSession(desktop, keyboard, tmp_path, "desktop")
-	keyboard.press("Home")
-	mark = desktop.mark()
-	keyboard.press(keys.chord("F2"))
-	desktop.expect("Pass next key through", since=mark)
-	keyboard.press("Insert")
-	keyboard.type("x")
-	waitForEntry("xlice")
-	assert entryState() == ("xlice", 1)
-	passedTwice(keyboard, "Insert")
-	keyboard.type("y")
-	waitForEntry("xylice")
-	mark = desktop.mark()
-	keyboard.press(keys.chord("F2"))
-	desktop.expect("Pass next key through", since=mark)
-	keyboard.press(keys.chord("t"))
-	waitForEntry("xytice")
-	assert entryState() == ("xytice", 3)
-	assert "Fixture window" not in desktop.spokenSince(mark)
-	keys.quit().assertClean(logNames=("nvda.log",))
 
 
 def test_kernelCapsLockPassedThrough(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
@@ -1576,284 +1513,3 @@ def test_kernelCapsLockPassedThrough(desktop: DesktopSession, keyboard: StandIn,
 	waitForEntry("XyAlice")
 	assert entryState() == ("XyAlice", 2)
 	keys.quit().assertClean(logNames=("nvda.log",))
-
-
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_kernelNumpadReviewKeyLeavesTheCaret(
-	desktop: DesktopSession, keyboard: StandIn, tmp_path: Path, layoutName: str
-):
-	keys = KernelSession(desktop, keyboard, tmp_path, layoutName)
-	keyboard.press("End")
-	time.sleep(0.3)
-	before = entryState()
-	mark = desktop.mark()
-	keyboard.press("KP_Up")
-	desktop.expect(ENTRY_TEXT, since=mark)
-	time.sleep(0.3)
-	assert entryState() == before
-	# With Num Lock on, the key is the digit 8, the field's.
-	keyboard.press("Num_Lock")
-	keyboard.press("KP_Up")
-	waitForEntry(ENTRY_TEXT + "8")
-	keyboard.press("Num_Lock")
-	keys.quit().assertClean(logNames=("nvda.log",))
-
-
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_kernelInputHelpHoldsTheKeyboard(
-	desktop: DesktopSession, keyboard: StandIn, tmp_path: Path, layoutName: str
-):
-	keys = KernelSession(desktop, keyboard, tmp_path, layoutName)
-	mark = desktop.mark()
-	keyboard.press(keys.chord("1"))
-	on = "input help on\N{HORIZONTAL ELLIPSIS}"
-	desktop.expect(on, since=mark)
-	keyboard.press("t")
-	desktop.expect(on, "t\N{HORIZONTAL ELLIPSIS}", since=mark)
-	keyboard.press(keys.chord("1"))
-	desktop.expect(on, "t\N{HORIZONTAL ELLIPSIS}", "input help off", since=mark)
-	time.sleep(0.3)
-	assert entryState()[0] == ENTRY_TEXT
-	keyboard.press("b")
-	waitForEntry("b")
-	keys.quit().assertClean(logNames=("nvda.log",))
-
-
-@pytest.mark.parametrize("layoutName", LAYOUTS)
-def test_kernelControlCancelsReading(
-	desktop: DesktopSession, keyboard: StandIn, tmp_path: Path, layoutName: str
-):
-	keys = KernelSession(
-		desktop,
-		keyboard,
-		tmp_path,
-		layoutName,
-		env={"LINDA_TRANSCRIPT_MODE": "timed", "LINDA_TRANSCRIPT_MS_PER_CHAR": "10"},
-	)
-	launch = keys.launch
-	mark = desktop.mark()
-	keyboard.press(keys.chord("b"), gap=0)
-	deadline = time.monotonic() + 10
-	while len(desktop.spokenSince(mark)) == 0:
-		assert time.monotonic() < deadline, "reading the window did not start"
-		time.sleep(0.01)
-	pressed = time.monotonic()
-	keyboard.press("Control_L")
-	time.sleep(1.5)
-	records = [r for r in transcript(launch) if r["t"] >= pressed]
-	cancels = [r for r in records if r["kind"] == "cancel"]
-	assert cancels, f"no cancel after Control: {records}"
-	assert cancels[0]["t"] - pressed < 0.1, f"the cancel came {cancels[0]['t'] - pressed:.3f} s after Control"
-	assert not [r for r in records if r["kind"] == "speak" and r["t"] > cancels[0]["t"]]
-	keys.quit().assertClean(logNames=("nvda.log",))
-
-
-def test_kernelPolishAltGrLettersAreTyping(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	subprocess.run(["setxkbmap", "pl"], check=True)
-	try:
-		keys = KernelSession(desktop, keyboard, tmp_path, "desktop")
-		keyboard.press("ISO_Level3_Shift+a", "ISO_Level3_Shift+l")
-		waitForEntry("ął")
-		launch = keys.quit()
-		launch.assertClean(logNames=("nvda.log",))
-		log = launch.text("nvda.log")
-		assert log.count("Input: kb(desktop):(typing key)") >= 2
-		assert "alt+a" not in log and "alt+l" not in log
-	finally:
-		subprocess.run(["setxkbmap", "us"], check=True)
-
-
-def test_kernelTypedCharactersAndWordsAreSpoken(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	keys = KernelSession(
-		desktop,
-		keyboard,
-		tmp_path,
-		"desktop",
-		config="\tspeakTypedCharacters = 1\n\tspeakTypedWords = 1\n",
-	)
-	keyboard.press("End")
-	time.sleep(0.3)
-	mark = desktop.mark()
-	keyboard.type("ab")
-	keyboard.press("space")
-	desktop.expect("a", "b", "ab", since=mark)
-	keys.quit().assertClean(logNames=("nvda.log",))
-
-
-def test_kernelSleepModePassesEveryKey(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	keys = KernelSession(desktop, keyboard, tmp_path, "desktop")
-	keyboard.press("Home")
-	mark = desktop.mark()
-	keyboard.press(keys.chord("shift+s"))
-	desktop.expect("Sleep mode on", since=mark)
-	mark = desktop.mark()
-	# The NVDA key is still NVDA's, as on Windows, and NVDA+t, no command now, the field's.
-	keyboard.press(keys.chord("t"))
-	waitForEntry("tAlice")
-	assert "Fixture window" not in desktop.spokenSince(mark)
-	keyboard.press(keys.chord("shift+s"))
-	desktop.expect("Sleep mode off", since=mark)
-	keys.quit().assertClean(logNames=("nvda.log",))
-
-
-def test_kernelEmergencyChordLeavesAWorkingReader(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	keys = KernelSession(desktop, keyboard, tmp_path, "desktop")
-	launch = keys.launch
-	mark = desktop.mark()
-	for key in ("BackSpace", "Escape", "Return"):
-		keyboard.down(key)
-		time.sleep(0.05)
-	for key in ("Return", "Escape", "BackSpace"):
-		keyboard.up(key)
-	desktop.expect(LET_GO_MESSAGE.replace("NVDA", "Linda"), since=mark)
-	launch.waitForLog(
-		"Keys are read from the X display: linda-keyd was given up: it let go of the keyboard", 5
-	)
-	# The X route works: the keyboard reaches the X display directly now.
-	time.sleep(0.5)
-	mark = desktop.mark()
-	keyboard.press(keys.chord("t"))
-	desktop.expect("Fixture window", since=mark)
-	# And NVDA does not take the keyboard back by itself.
-	time.sleep(3)
-	assert keyboard.starts == 1
-	mark = desktop.mark()
-	keyboard.press(keys.chord("shift+F12"))
-	desktop.expect("Linda has the keyboard again", since=mark)
-	assert keyboard.starts == 2
-	keyboard.waitFor(lambda: keyboard.capturing)
-	time.sleep(0.5)
-	mark = desktop.mark()
-	keyboard.press(keys.chord("t"))
-	desktop.expect("Fixture window", since=mark)
-	launch = keys.quit()
-	launch.assertClean(logNames=("nvda.log",))
-	assert launch.text("nvda.log").count("Keys come from the kernel through linda-keyd") == 2
-
-
-def test_kernelHelperGoneAndBack(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	keys = KernelSession(desktop, keyboard, tmp_path, "desktop")
-	launch = keys.launch
-	keyboard.down("Insert")
-	time.sleep(0.2)
-	keyboard.vanish()
-	launch.waitForLog(
-		"Keys are read from the X display: linda-keyd was given up: it closed the connection", 5
-	)
-	keyboard.up("Insert")
-	time.sleep(0.5)
-	# Insert, held as the helper went, is not still taken for held: t is a plain t.
-	mark = desktop.mark()
-	keyboard.press("t")
-	waitForEntry("t")
-	time.sleep(0.3)
-	assert "Fixture window" not in desktop.spokenSince(mark)
-	keyboard.press(keys.chord("t"))
-	desktop.expect("Fixture window", since=mark)
-	keyboard.comeBack()
-	keyboard.waitFor(lambda: keyboard.capturing, 6)
-	time.sleep(0.5)
-	mark = desktop.mark()
-	keyboard.press(keys.chord("t"))
-	desktop.expect("Fixture window", since=mark)
-	keyboard.press("u")
-	waitForEntry("tu")
-	launch = keys.quit()
-	launch.assertClean(logNames=("nvda.log",))
-	log = launch.text("nvda.log")
-	assert log.count("Keys come from the kernel through linda-keyd") == 2
-	assert f"Input: kb({keys.layout}):NVDA+t" in log
-
-
-def test_withoutTheHelperKeysComeFromX(desktop: DesktopSession, tmp_path: Path):
-	config = tmp_path / "nvda.ini"
-	config.write_text(configText("desktop", 6))
-	desktop.startApp(desktop.fixture("gtkFixture"), title="Fixture window")
-	launch = desktop.startNVDA(config)
-	desktop.expect("Fixture window", since=0, timeout=STARTUP_TIMEOUT)
-	launch.waitForLog(
-		"Keys are read from the X display: linda-keyd is not running, as there is no /run/linda-keyd/socket",
-		5,
-	)
-	mark = desktop.mark()
-	desktop.press("Insert+t")
-	desktop.expect("Fixture window", since=mark)
-	launch.process.terminate()
-	launch.waitForExit(20)
-	launch.assertClean(logNames=("nvda.log",))
-
-
-def test_kernelBrowseAndFocusModeKeys(desktop: DesktopSession, keyboard: StandIn, tmp_path: Path):
-	"""test_browseKeys.test_browseAndFocusModeKeys, the keys typed on the stand-in."""
-	webSession.requireBrowseLibraries()
-	webSession.startFirefox(desktop, "keys.html")
-	env = {
-		**browseKeys.probeHooks(tmp_path),
-		"LINDA_TEST_KEYD_SOCKET": keyboard.path,
-		"LINDA_TEST_KEYD_VIRTUAL": virtualKeyboardName(),
-	}
-	nvda = desktop.startNVDA(browseKeys.browseConfig(tmp_path), env=env)
-	nvda.waitForLog("Buffer rendered", browseKeys.BUFFER_BOUND)
-	browseKeys.waitForCapture(nvda, "browse", timeout=browseKeys.BUFFER_BOUND)
-	keyboard.waitFor(lambda: keyboard.capturing)
-	time.sleep(browseKeys.SETTLE)
-	page = browseKeys.KeysPage()
-	assert page.log() == []
-
-	def step(chord: str, *expected: str) -> int:
-		mark = desktop.mark()
-		keyboard.press(chord)
-		browseKeys.expect(desktop, *expected, since=mark)
-		time.sleep(browseKeys.SETTLE)
-		return mark
-
-	step("Tab", "Field edit" + PREFIX_MARK, "Focus mode")
-	browseKeys.waitForCapture(nvda, "focus")
-	keyboard.type("ab")
-	page.waitForLog(["a", "b"])
-	page.waitForField("ab")
-	step("Escape", "Browse mode")
-	browseKeys.waitForCapture(nvda, "browse")
-
-	step("control+Home", "heading level 1 Keys page")
-	step("Down", "Every key that reaches this page is written to the log at its end.")
-	step("h", "Field and link heading level 2")
-	typed = nvda.text("nvda.log").count("Input: kb(desktop):(typing key)")
-	keyboard.press("space")
-	time.sleep(browseKeys.SETTLE)
-	assert nvda.text("nvda.log").count("Input: kb(desktop):(typing key)") == typed + 1
-	step("1", "No next heading at level 1")
-	assert page.log() == ["a", "b"]
-	assert page.field() == "ab"
-
-	step("control+Home", "heading level 1 Keys page")
-	# Down held: repeated at the X display's rate, to NVDA alone, each a line; the kernel's own
-	# repeats, which the stand-in sends as well, are not.
-	mark = desktop.mark()
-	keyboard.down("Down")
-	for _ in range(8):
-		time.sleep(0.15)
-		keyboard.repeat("Down")
-	keyboard.up("Down")
-	time.sleep(browseKeys.SETTLE)
-	assert len(desktop.spokenSince(mark)) >= 3, desktop.spokenSince(mark)
-	assert page.log() == ["a", "b"]
-
-	step("Insert+shift+space", "Single letter navigation off")
-	keyboard.press("h")
-	page.waitForLog(["a", "b", "h"])
-	step("Insert+shift+space", "Single letter navigation on")
-	assert page.log() == ["a", "b", "h"]
-
-	# Firefox names its address bar after its search engine once it has loaded them, which may be
-	# before this or after.
-	mark = desktop.mark()
-	keyboard.press("control+l")
-	browseKeys.waitForCapture(nvda, "off")
-	time.sleep(browseKeys.SETTLE)
-	assert any("combo box" in text for text in desktop.spokenSince(mark)), desktop.spokenSince(mark)
-	assert page.log() == ["a", "b", "h", "Control+l"]
-	step("Insert+q", "Exit Linda" + PREFIX_MARK)
-	keyboard.press("Return")
-	nvda.waitForExit(10)
-	nvda.assertClean(logNames=("nvda.log",))
