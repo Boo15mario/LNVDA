@@ -91,14 +91,13 @@
           ];
           # The dev shells on the newer CPythons distributions ship, which Linda's tests are run on as well
           # as on 3.13: their interpreter comes first on PATH. Each's Meson build is configured with it,
-          # in a build directory of its own. MathCAT 0.7.2's PyO3 stops at 3.13, so they have none.
+          # in a build directory of its own.
           devShellOn =
             base: packages:
             self.devShells.${system}.default.overrideAttrs (old: {
               nativeBuildInputs = [ ((pythonWith base).withPackages packages) ] ++ old.nativeBuildInputs;
             });
-          mathcat = pkgs.callPackage ./nix/mathcat.nix { python = pythonInterpreter; };
-          python = pythonInterpreter.withPackages (ps: pythonPackages ps ++ [ mathcat ]);
+          python = pythonInterpreter.withPackages pythonPackages;
 
           louisTables = "${pkgs.liblouis}/share/liblouis/tables";
           cargoVendorDir = pkgs.rustPlatform.importCargoLock { lockFile = ./engine/Cargo.lock; };
@@ -480,6 +479,9 @@
               # library built in the checkout keeps it.
               export LINDA_VBUF_LIB=''${LINDA_VBUF_LIB:-${libraries}/lib/linda/libnvdaVbuf.so}
               export LINDA_VBUF_ENGINE=''${LINDA_VBUF_ENGINE:-${libraries}/lib/linda/libbre_vbuf.so}
+              # MathCAT, with its rules beside it, which libmathcat_py loads in place of a Python module.
+              export LINDA_MATHCAT_LIB=''${LINDA_MATHCAT_LIB:-${libraries}/lib/linda/liblinda_mathcat.so}
+              export LINDA_MATHCAT_DIR=''${LINDA_MATHCAT_DIR:-${libraries}/lib/linda/mathcatAssets}
               ${lib.optionalString (wineBridge != null) ''
                 export LINDA_WINE_DIR=''${LINDA_WINE_DIR:-${wineBridge}}
               ''}

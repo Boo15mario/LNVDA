@@ -17,9 +17,12 @@ prefix = get_option('prefix')
 pkglibdir = prefix / get_option('libdir') / 'linda'
 pkglibexecdir = prefix / get_option('libexecdir') / 'linda'
 appdir = prefix / get_option('datadir') / 'linda'
+# MathCAT's speech and braille rules: the program has them where NVDA looks, in its own tree; the
+# libraries alone, beside them, for a later build's -Dprebuilt_libraries.
+mathcat_assets_dir = get_option('program') ? appdir : pkglibdir
 docsdir = prefix / get_option('datadir') / 'doc' / 'linda'
 localedir = prefix / get_option('localedir')
-libraries = ['libnvdaVbuf.so', 'libpwsink.so', 'libbre_vbuf.so']
+libraries = ['libnvdaVbuf.so', 'libpwsink.so', 'libbre_vbuf.so', 'liblinda_mathcat.so']
 # The key capture helper runs as a system service independently of the screen reader.
 helper = 'linda-keyd'
 
@@ -66,6 +69,11 @@ if prebuilt != ''
     endif
     install_data(prebuilt / name, install_dir: pkglibdir, install_mode: 'rwxr-xr-x', install_tag: 'runtime')
   endforeach
+  # MathCAT's rules, which the libraries' own build installs beside them.
+  if not fs.is_dir(prebuilt / 'mathcatAssets' / 'Rules')
+    error('-Dprebuilt_libraries names @0@, which holds no mathcatAssets/Rules'.format(prebuilt))
+  endif
+  install_subdir(prebuilt / 'mathcatAssets', install_dir: mathcat_assets_dir, install_tag: 'runtime')
   helper_dir = get_option('prebuilt_helpers')
   keyd_path = (helper_dir == '' ? prebuilt : helper_dir) / helper
   if not fs.is_file(keyd_path)
@@ -102,17 +110,28 @@ else
   vendor_args = vendor == '' ? [] : ['--vendor-dir', vendor]
   cargo_target = meson.current_build_dir() / 'cargo-target'
   engine = custom_target('engine',
-    output: ['libpwsink.so', 'libbre_vbuf.so', helper],
+    output: ['libpwsink.so', 'libbre_vbuf.so', helper, 'liblinda_mathcat.so'],
     command: [python, src / 'tools' / 'cargo-libraries', vendor_args, cargo, cargo_target, '@OUTDIR@'],
     console: true,
     depend_files: cargo_sources,
     build_by_default: true,
     install: true,
-    install_dir: [pkglibdir, pkglibdir, pkglibexecdir],
-    install_tag: ['runtime', 'runtime', 'keyd'],
+    install_dir: [pkglibdir, pkglibdir, pkglibexecdir, pkglibdir],
+    install_tag: ['runtime', 'runtime', 'keyd', 'runtime'],
     install_mode: 'rwxr-xr-x',
   )
-  native_targets = [vbuf, engine]
+  # MathCAT's rules, from the crate the engine built it with.
+  mathcat_assets = custom_target('mathcat-assets',
+    output: 'mathcatAssets',
+    command: [python, src / 'tools' / 'cargo-libraries', '--rules', vendor_args, cargo, cargo_target, '@OUTDIR@'],
+    depends: engine,
+    depend_files: cargo_sources,
+    build_by_default: true,
+    install: true,
+    install_dir: mathcat_assets_dir,
+    install_tag: 'runtime',
+  )
+  native_targets = [vbuf, engine, mathcat_assets]
   keyd_path = engine[2].full_path()
   test('engine core', python,
     args: [src / 'tools' / 'cargo-libraries', '--test', vendor_args, cargo.full_path(), cargo_target],
@@ -234,7 +253,6 @@ if get_option('program')
   optional_modules = {
     'pywayland': 'in a Wayland session keys are read in the layout the desktop\'s settings name, not in the keymap the compositor compiled',
     'brlapi': 'braille displays driven by BRLTTY are not available; BRLTTY\'s Python bindings must be built for this interpreter',
-    'libmathcat_py': 'math is not read with MathCAT; nix/mathcat.nix shows how to build MathCATForPython and its rules',
     'fast_diff_match_patch': 'terminals and other changing text are diffed by line with difflib, whatever the diff algorithm setting',
     'fuzzysearch': 'the add-on store\'s search finds only the text as typed, not near misses',
     'bleak.args.winrt': 'Bluetooth LE braille displays are not available; bleak 1.0 or newer has what Linda uses',
@@ -465,6 +483,8 @@ print("ok" if hasattr(louis, "getTableInfo") and hasattr(louis.liblouis, "lou_fr
   build_env.set('LINDA_VBUF_LIB', lib_dir / 'libnvdaVbuf.so')
   build_env.set('LINDA_VBUF_ENGINE', lib_dir / 'libbre_vbuf.so')
   build_env.set('LINDA_PWSINK_LIB', lib_dir / 'libpwsink.so')
+  build_env.set('LINDA_MATHCAT_LIB', lib_dir / 'liblinda_mathcat.so')
+  build_env.set('LINDA_MATHCAT_DIR', lib_dir / 'mathcatAssets')
   if private_modules != ''
     build_env.set('LINDA_PRIVATE_MODULES_DIR', private_modules)
   endif
