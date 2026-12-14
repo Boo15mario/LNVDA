@@ -62,7 +62,11 @@ endif
 # renderer; and the engine's key capture helper.
 prebuilt = get_option('prebuilt_libraries')
 native_targets = []
-if prebuilt != ''
+if not get_option('program') and prebuilt == '' and get_option('prebuilt_helpers') != ''
+  # Standalone keyd packages have no screen reader libraries or MathCAT rules.
+  install_data(get_option('prebuilt_helpers') / helper, install_dir: pkglibexecdir,
+    install_mode: 'rwxr-xr-x', install_tag: 'keyd')
+elif prebuilt != ''
   foreach name : libraries
     if not fs.is_file(prebuilt / name)
       error('-Dprebuilt_libraries names @0@, which holds no @1@'.format(prebuilt, name))
