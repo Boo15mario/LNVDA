@@ -9,7 +9,7 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 
 from . import gdmAutostart
-from .quitSignals import _addSignal
+from .quitSignals import _signalAdd
 
 _LOGIN = "org.freedesktop.login1"
 _MANAGER = "/org/freedesktop/login1"
@@ -123,7 +123,7 @@ class Supervisor:
 		self.session.connect("g-properties-changed", self.update)
 		self.session.connect("notify::g-name-owner", self.stop)
 		for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-			_addSignal(GLib.PRIORITY_HIGH, number, self.stop, number)
+			_signalAdd(GLib.PRIORITY_HIGH, number, self.stop, number)
 		startupId = os.environ.pop("DESKTOP_AUTOSTART_ID", "")
 		if startupId:
 			self._register(startupId)
