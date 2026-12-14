@@ -78,6 +78,7 @@ let
     fileset = lib.fileset.unions [
       ../meson.build
       ../meson.options
+      ../source/buildVersion.py
       ../linux/keyd
     ];
   };
@@ -89,6 +90,7 @@ let
         nativeBuildInputs = [
           pkgs.meson
           pkgs.ninja
+          pkgs.python3
         ];
       }
       ''

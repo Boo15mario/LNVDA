@@ -3,7 +3,13 @@
 # its locale folders hold dictionaries and gestures beside the catalogues, and its top-level modules
 # are called config, api and speech. Where the native pieces are is written into that tree, in
 # linuxPlatform/installPaths.py.
+# Use the same three release numbers as Nix, even in a Git checkout.
 project('linda',
+  version: run_command('python3', '-I', '-B', '-c', '''
+import runpy, sys
+fields = runpy.run_path(sys.argv[1])
+print('.'.join(str(fields['version_' + key]) for key in ('year', 'major', 'minor')))
+''', files('source/buildVersion.py'), check: true).stdout().strip(),
   meson_version: '>=1.4.0',
   license: 'GPL-2.0-or-later',
   default_options: ['buildtype=release', 'warning_level=1'],
