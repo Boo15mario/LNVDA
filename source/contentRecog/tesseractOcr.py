@@ -143,12 +143,18 @@ class TesseractOcr(ContentRecognizer):
 				# Tesseract's own threads cost more than they save.
 				env={"OMP_THREAD_LIMIT": "1", **os.environ},
 			)
-		with process:
-			try:
-				out, err = process.communicate(image, timeout=tesseract.TIMEOUT)
-			except subprocess.TimeoutExpired:
-				process.kill()
-				raise
+		try:
+			with process:
+				try:
+					out, err = process.communicate(image, timeout=tesseract.TIMEOUT)
+				except subprocess.TimeoutExpired:
+					process.kill()
+					raise
+		finally:
+			with self._lock:
+				# Finished, so a later cancel has nothing to kill.
+				if self._process is process:
+					self._process = None
 		if process.returncode != 0:
 			raise RuntimeError(
 				f"tesseract exited with status {process.returncode}: {err.decode(errors='replace').strip()}",
