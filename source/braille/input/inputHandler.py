@@ -43,7 +43,9 @@ class BrailleInputHandler(AutoPropertyObject):
 
 	def __init__(self):
 		super().__init__()
-		self._table: brailleTables.BrailleTable = brailleTables.getTable(FALLBACK_TABLE)
+		self._table: brailleTables.BrailleTable = brailleTables.getConfiguredTable(
+			FALLBACK_TABLE, brailleTables.TableType.INPUT
+		)
 		self.bufferBraille = []
 		"""A buffer of entered braille cells so that state set by previous cells can be maintained;
 		e.g. capital and number signs.
@@ -216,6 +218,8 @@ class BrailleInputHandler(AutoPropertyObject):
 
 	def input(self, dots: int):
 		"""Handle one cell of braille input."""
+		if not self._table.input:
+			return
 		# Insert the newly entered cell into the buffer at the cursor position.
 		pos = self.untranslatedStart + self.untranslatedCursorPos
 		self.bufferBraille.insert(pos, dots)
@@ -434,18 +438,7 @@ class BrailleInputHandler(AutoPropertyObject):
 		newTableName = brailleTables.RENAMED_TABLES.get(tableName)
 		if newTableName:
 			tableName = config.conf["braille"]["inputTable"] = newTableName
-		if config.conf["braille"]["inputTable"] == "auto":
-			tableName = brailleTables.getDefaultTableForCurLang(
-				brailleTables.TableType.INPUT,
-			)
-		if tableName != self._table.fileName:
-			try:
-				self._table = brailleTables.getTable(tableName)
-			except LookupError:
-				log.error(
-					f"Invalid input table ({tableName}), falling back to default ({FALLBACK_TABLE}).",
-				)
-				self._table = brailleTables.getTable(FALLBACK_TABLE)
+		self._table = brailleTables.getConfiguredTable(tableName, brailleTables.TableType.INPUT)
 
 
 def speakDots(dots: int):
