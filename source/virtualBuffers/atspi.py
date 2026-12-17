@@ -25,7 +25,7 @@ import treeInterceptorHandler
 import ui
 import winUser
 import XMLFormatting
-from controlTypes import IsCurrent, OutputReason, Role, State
+from controlTypes import DescriptionFrom, IsCurrent, OutputReason, Role, State
 from linuxPlatform import pointer, vbufEngine, vbufLib
 from linuxPlatform.atspi import accessibleFor, handler
 from linuxPlatform.atspi.client import AppHung, Node, NodeGone
@@ -265,6 +265,11 @@ class AtSpiBufferTextInfo(VirtualBufferTextInfo):
 			attrs["landmark"] = landmark
 		if roleText := attrs.get("roledescription"):
 			attrs["roleText"] = roleText
+		if descriptionFrom := attrs.get("description-from"):
+			try:
+				attrs["_description-from"] = DescriptionFrom(descriptionFrom)
+			except ValueError:
+				attrs["_description-from"] = DescriptionFrom.UNKNOWN
 		placeholder = self._getPlaceholderAttribute(
 			attrs,
 			"placeholder-text" if "placeholder-text" in attrs else "placeholder",
