@@ -38,7 +38,7 @@ class BrailleInputHandler(AutoPropertyObject):
 	untranslatedBraille: str
 	untranslatedStart: int
 	untranslatedCursorPos: int
-	_uncontSentTime: float | None
+	_lastEditTime: float | None
 	currentModifiers: set[str]
 
 	def __init__(self):
@@ -70,8 +70,8 @@ class BrailleInputHandler(AutoPropertyObject):
 		"""The user's cursor position within the untranslated braille.
 		This enables the user to move within the untranslated braille.
 		"""
-		self._uncontSentTime = None
-		"""The time at which uncontracted characters were sent to the system."""
+		self._lastEditTime = None
+		"""Monotonic time of the last text insertion or deletion sent by this handler."""
 		self.currentModifiers = set()
 		"""The modifiers currently being held virtually to be part of the next braille input gesture."""
 		self.handlePostConfigProfileSwitch()
@@ -133,8 +133,6 @@ class BrailleInputHandler(AutoPropertyObject):
 				# Don't speak characters as this is sent.
 				# Also, suppress typed characters when emulating a command gesture.
 				speech._suppressSpeakTypedCharacters(len(newText))
-			else:
-				self._uncontSentTime = time.time()
 			self.untranslatedStart = pos
 			self.untranslatedCursorPos = 0
 			if self.currentModifiers or not self.currentFocusIsTextObj:
@@ -310,13 +308,13 @@ class BrailleInputHandler(AutoPropertyObject):
 		index = self.untranslatedStart + self.untranslatedCursorPos - 1
 		if index < 0:
 			# Erasing before the start of the buffer.
-			self._uncontSentTime = time.time()
+			self._lastEditTime = time.monotonic()
 			inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName("backspace"))
 			return
 		cell = self.bufferBraille.pop(index)
 		if index in self.cellsWithText:
 			# Erase a real character.
-			self._uncontSentTime = time.time()
+			self._lastEditTime = time.monotonic()
 			inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName("backspace"))
 			char = self.bufferText[-1]
 			self.bufferText = self.bufferText[:-1]
@@ -358,6 +356,7 @@ class BrailleInputHandler(AutoPropertyObject):
 			self.updateDisplay()
 
 	def flushBuffer(self):
+		self._lastEditTime = None
 		self.bufferBraille = []
 		self.bufferText = ""
 		self.cellsWithText.clear()
@@ -399,6 +398,7 @@ class BrailleInputHandler(AutoPropertyObject):
 
 		if not inputHook.sendChars(chars):
 			return
+		self._lastEditTime = time.monotonic()
 		focus = api.getFocusObject()
 		if focus is not None:
 			import eventHandler
@@ -419,17 +419,10 @@ class BrailleInputHandler(AutoPropertyObject):
 		if not self.bufferBraille:
 			# No pending braille input, so nothing to do.
 			return
-		if self._uncontSentTime:
-			# Uncontracted braille recently sent characters to the system.
-			# This might cause a caret move, but we don't want to clear state
-			# due to our own text entry.
-			# If the caret move occurred within a short time, we assume it was caused by us.
-			if time.time() - self._uncontSentTime <= 0.3:
-				# This was caused by us. Ignore it.
-				return
-			self._uncontSentTime = None
-		# Braille input is incomplete, but the cursor has been moved.
-		# Clear all state.
+		# AT-SPI can deliver the caret move for an insertion after the next cell
+		# arrives. This also happens when a whole contracted word was sent at once.
+		if self._lastEditTime is not None and time.monotonic() - self._lastEditTime <= 0.3:
+			return
 		self.flushBuffer()
 
 	def handlePostConfigProfileSwitch(self):
