@@ -2897,6 +2897,14 @@ Setting the value too high may cause the battery of the sound output device to d
 
 You can set the time to zero in order to disable this feature.
 
+##### Let PipeWire remember volume and mute for Linda {#RememberPipeWireVolume}
+
+By default, Linda starts with its application volume at full level in the desktop mixer.
+Enable this option and restart Linda to let WirePlumber save and restore the mixer volume and mute state for Linda's streams.
+This requires stream volume restoration to be enabled in WirePlumber.
+If you mute Linda in the mixer, it can stay silent after a restart. Unmute it in the mixer to hear speech again.
+Linda still uses the output device selected in Audio settings.
+
 #### Privacy and Security {#PrivacyAndSecuritySettings}
 
 This category allows you to adjust settings that affect your privacy and security while using NVDA.

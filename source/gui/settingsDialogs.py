@@ -3446,6 +3446,11 @@ class AudioPanel(SettingsPanel):
 			initial=config.conf["audio"]["audioAwakeTime"],
 		)
 		self.bindHelpEvent("AudioAwakeTime", self.audioAwakeTimeEdit)
+		# Translators: An opt-in setting for restoring the desktop mixer's settings for Linda.
+		label = _("Let PipeWire remember volume and mute for Linda (requires restart)")
+		self.rememberPipeWireVolume = sHelper.addItem(wx.CheckBox(self, label=label))
+		self.rememberPipeWireVolume.SetValue(config.conf["audio"]["rememberPipeWireVolume"])
+		self.bindHelpEvent("RememberPipeWireVolume", self.rememberPipeWireVolume)
 
 	def onSave(self):
 		selectedOutputDevice = self._deviceIds[self.deviceList.GetSelection()]
@@ -3465,6 +3470,7 @@ class AudioPanel(SettingsPanel):
 		config.conf["audio"]["soundVolumeFollowsVoice"] = self.soundVolFollowCheckBox.IsChecked()
 		config.conf["audio"]["soundVolume"] = self.soundVolSlider.GetValue()
 		config.conf["audio"]["audioAwakeTime"] = self.audioAwakeTimeEdit.GetValue()
+		config.conf["audio"]["rememberPipeWireVolume"] = self.rememberPipeWireVolume.IsChecked()
 
 	def onPanelActivated(self):
 		self._onSoundVolChange(None)
