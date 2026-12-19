@@ -1132,7 +1132,7 @@ class X11KeySource:
 			raise
 
 	def _reconnect(self) -> bool:
-		"""Connect again after the X server closed the connection, and take back every key taken."""
+		"""Replace a closed or out-of-sync connection and take back every key taken."""
 		self._captureState = NO_CAPTURE
 		self._stopGuard()
 		try:
@@ -1215,11 +1215,22 @@ class X11KeySource:
 			while not self._stopping:
 				try:
 					self._serve()
-				except (error.ConnectionClosedError, OSError):
+				except (error.ConnectionClosedError, OSError, RuntimeError) as exc:
 					if self._stopping:
 						break
-					# The guard closes it when this process stopped answering while it held the keyboard.
-					log.warning("The X server closed the key source's connection; connecting again")
+					if isinstance(exc, RuntimeError):
+						# python-xlib uses plain RuntimeError when it cannot match a reply to a request.
+						# The reply is still in its buffer, so only a new connection can be used.
+						if not str(exc).startswith(
+							("Expected reply for request ", "Request reply to unknown request.")
+						):
+							raise
+						log.warning(
+							"Xlib lost track of replies on the key source's connection, connecting again"
+						)
+					else:
+						# The guard closes it when this process stops answering while it holds the keyboard.
+						log.warning("The X server closed the key source's connection; connecting again")
 					if not self._reconnect():
 						break
 		except Exception:
