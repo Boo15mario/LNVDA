@@ -513,6 +513,7 @@ class SeamlessApps:
 	sentinel_64: Path
 	sentinel_32: Path
 	bundled_64_dir: Path
+	bundled_32_dir: Path
 
 
 def _ensureSourceOnPath() -> None:
@@ -619,12 +620,15 @@ def seamlessApps(tmp_path_factory: pytest.TempPathFactory) -> SeamlessApps:
 	_compilePe("x86_64-w64-mingw32-gcc", sentinelC, sentinel_64, ["-m64", "-municode", *ld64, "-luser32"])
 	_compilePe("i686-w64-mingw32-gcc", sentinelC, sentinel_32, ["-m32", "-municode", *ld32, "-luser32"])
 
-	# Build an app-bundled directory simulating an app that ships its own nvdaControllerClient64.dll
-	# without modifying the Wine prefix.
+	# Simulate apps shipping their own controller DLL without modifying the Wine prefix.
 	bundled64Dir = buildRoot / "bundled64"
+	bundled32Dir = buildRoot / "bundled32"
 	bundled64Dir.mkdir()
+	bundled32Dir.mkdir()
 	shutil.copy2(ctlr_64, bundled64Dir / ctlr_64.name)
 	shutil.copy2(wineBin / "nvdaControllerClient64.dll", bundled64Dir / "nvdaControllerClient64.dll")
+	shutil.copy2(ctlr_32, bundled32Dir / ctlr_32.name)
+	shutil.copy2(wineBin / "nvdaControllerClient32.dll", bundled32Dir / "nvdaControllerClient32.dll")
 	assert (wineRoot / "bin64" / "nvdaControllerClient.dll").is_file()
 	assert (wineRoot / "bin32" / "nvdaControllerClient.dll").is_file()
 
@@ -638,6 +642,7 @@ def seamlessApps(tmp_path_factory: pytest.TempPathFactory) -> SeamlessApps:
 		sentinel_64=sentinel_64,
 		sentinel_32=sentinel_32,
 		bundled_64_dir=bundled64Dir,
+		bundled_32_dir=bundled32Dir,
 	)
 
 
