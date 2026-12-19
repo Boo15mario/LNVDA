@@ -1802,6 +1802,83 @@ def test_win32PrefixArchDetectionRaceAndSelfHeal(tmp_path: Path) -> None:
 	assert syswow64.is_dir()
 
 
+def test_protonDiscoveryFollowsGameLifetime(tmp_path: Path) -> None:
+	"""Steam wrappers and the Wine desktop may outlive the game, including after a failed launch."""
+	_ensureSourceOnPath()
+	from unittest import mock
+
+	from linuxPlatform.wine import discovery
+
+	prefix = tmp_path / "pfx"
+	prefix.mkdir()
+	(prefix / "system.reg").write_text("#arch=win64\n", encoding="utf-8")
+	server = mock.MagicMock(infoPath=str(tmp_path / "wine-bridge.json"))
+	disc = discovery.WinePrefixDiscovery(server)
+	env = {"STEAM_COMPAT_DATA_PATH": str(tmp_path), "WINELOADER": sys.executable}
+	game = r"Z:\games\BladeAndSorcery.exe"
+	entries = []
+
+	def addProcess(comm: str, *args: str) -> None:
+		cmdline = list(args) or [comm]
+		entries.append(
+			discovery._ProcEntry(
+				pid=61000 + len(entries),
+				comm=comm,
+				exe=sys.executable,
+				cmdline=cmdline,
+				env=env,
+				isWineserver=comm == "wineserver",
+				lindaExe=discovery._extractLindaExe(cmdline, comm),
+				mntNs=disc._selfMntNs,
+			)
+		)
+
+	addProcess("python3", "python3", "proton", "waitforexitandrun", game)
+	addProcess("wineserver")
+	addProcess("services.exe")
+	addProcess("winedevice.exe")
+	addProcess("steam.exe", r"C:\windows\system32\steam.exe", game)
+	addProcess("start.exe", "start.exe", "/wait", game)
+	addProcess("explorer.exe")
+	addProcess("wineboot.exe")
+	bridge, host = mock.MagicMock(pid=62000), mock.MagicMock(pid=62001)
+	bridge.poll.return_value = host.poll.return_value = None
+	with (
+		mock.patch.object(disc, "_scanProc", return_value=entries),
+		mock.patch.object(discovery, "_liveWineServerSocketStats", return_value=(set(), {})),
+		mock.patch.object(discovery, "_activeWindowPid", return_value=None),
+		mock.patch.object(discovery.paths, "resolveWineAssets"),
+		mock.patch.object(disc, "_stageControllerDlls"),
+		mock.patch.object(discovery.subprocess, "Popen", side_effect=[bridge, host]) as spawn,
+		mock.patch.object(disc, "_terminateProc") as terminate,
+		mock.patch.object(discovery, "time") as clock,
+	):
+		clock.monotonic.return_value = 10.0
+		disc.scanOnce()
+		spawn.assert_not_called()
+		addProcess("setup.exe")
+		disc.scanOnce()
+		spawn.assert_not_called()
+		entries.pop()
+		entries.pop()  # wineboot exits, but no game has started yet.
+		disc.scanOnce()
+		spawn.assert_not_called()
+
+		addProcess("BladeAndSorcery", game)  # Linux truncates comm to 15 bytes.
+		disc.scanOnce()
+		assert spawn.call_count == 2
+		entries.pop()
+		addProcess("start.exe", "start.exe", "/exec", r"Z:\linda_ncalrpc_host64.exe", "--stdin-eof")
+		disc.scanOnce()
+		terminate.assert_not_called()
+		clock.monotonic.return_value += discovery.IDLE_CLEANUP_GRACE
+		disc.scanOnce()
+		assert [call.args[0] for call in terminate.call_args_list] == [host, bridge]
+		assert not disc._managed
+		disc.scanOnce()
+		assert spawn.call_count == 2
+
+
 def test_protonServicesAndSetupWineExitWineserverCleanly(
 	tmp_path: Path,
 	seamlessApps: SeamlessApps,
