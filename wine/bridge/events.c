@@ -984,13 +984,24 @@ void events_handle_hook_uia(const linda_hook_uia_msg_t *msg) {
 			}
 			return;
 		}
-		if (msg->uia_event_id == 20024 /* UIA_LiveRegionChangedEventId */ ||
+		/* Older hooks still loaded in a running application encoded a notification
+		 * as a live region with a numeric kind. Keep the cross-bitness wire layout. */
+		bool notification = msg->uia_event_id == 20035 /* UIA_NotificationEventId */ ||
+			(msg->uia_event_id == 20024 && msg->has_num);
+		if (notification && (!msg->str_val[0] || !msg->win_pid)) {
+			uia_discard_lres(msg->provider_lres);
+			return;
+		}
+		if (notification || msg->uia_event_id == 20024 /* UIA_LiveRegionChangedEventId */ ||
 			msg->uia_event_id == 20012 /* UIA_SelectionItem_ElementSelectedEventId */) {
-			const char *kind = (msg->uia_event_id == 20024) ? "liveRegion" : "selectionChange";
-			browse_bridge_on_uia_event(hwnd, msg->uia_event_id, msg->prop_id, NULL);
+			const char *kind = notification ? "notification" :
+				(msg->uia_event_id == 20024 ? "liveRegion" : "selectionChange");
+			if (!notification) {
+				browse_bridge_on_uia_event(hwnd, msg->uia_event_id, msg->prop_id, NULL);
+			}
 			bridge_snapshot_t snap;
 			bool got = resolve_hook_uia_target(hwnd, msg, &snap);
-			if (!got && msg->uia_event_id == 20024 && msg->has_num && msg->str_val[0] && msg->win_pid) {
+			if (!got && notification) {
 				/* UiaRaiseNotificationEvent can have text but no window or usable provider.
 				 * Give each notification its own ID so queued events cannot replace one another. */
 				bridge_snapshot_init(&snap, hwnd, NULL);
@@ -1008,14 +1019,12 @@ void events_handle_hook_uia(const linda_hook_uia_msg_t *msg) {
 					if (snap.is_password) bridge_mask_wstr(snap.name);
 					snap.has_name = true;
 				}
-				if (msg->uia_event_id == 20024) {
-					if (msg->has_num) {
-						if (msg->prop_id == 0 /* ImportantAll */ ||
-							msg->prop_id == 1 /* ImportantMostRecent */) {
-							snprintf(snap.live_politeness, sizeof(snap.live_politeness), "%s", "assertive");
-						} else if (!snap.live_politeness[0]) {
-							snprintf(snap.live_politeness, sizeof(snap.live_politeness), "%s", "polite");
-						}
+				if (notification || msg->uia_event_id == 20024) {
+					if (notification) {
+						snap.has_notification = true;
+						snap.notification_kind = (msg->num_val >= 0 && msg->num_val <= 4) ?
+							(int32_t)msg->num_val : 4; /* NotificationKind_Other */
+						snap.notification_processing = msg->prop_id;
 					} else if (!snap.live_politeness[0]) {
 						snprintf(snap.live_politeness, sizeof(snap.live_politeness), "%s", "polite");
 					}
