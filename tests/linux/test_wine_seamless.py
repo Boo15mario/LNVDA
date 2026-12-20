@@ -1235,6 +1235,74 @@ def test_setupWineIdempotencyAndServiceAutoStart(
 # ---------------------------------------------------------------------------
 # Custom WINELOADER & pressure-vessel Container Simulation
 # ---------------------------------------------------------------------------
+def test_scanInitializedPrefixes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	_ensureSourceOnPath()
+	from linuxPlatform.wine import prefixes, setup
+
+	home = tmp_path / "home"
+	monkeypatch.setenv("HOME", str(home))
+	for key in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "STEAM_COMPAT_DATA_PATH", "STEAM_COMPAT_TOOL_PATHS"):
+		monkeypatch.delenv(key, raising=False)
+	monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+	monkeypatch.setenv("PATH", "")
+	monkeypatch.delenv("WINELOADER", raising=False)
+
+	def create(path: Path) -> Path:
+		(path / "drive_c").mkdir(parents=True)
+		(path / "system.reg").write_text("#arch=win32\n")
+		return path
+
+	root, native = setup.bottlesRoots()
+	bottle = create(root / "bottles/my-bottle")
+	(bottle / "bottle.yml").write_text("Name: 'A bottle'\nRunner: soda\n  Name: Ignore\n")
+	runner = root / "runners/soda/bin/wine"
+	runner.parent.mkdir(parents=True)
+	runner.touch(mode=0o755)
+	create(native / "bottles/native")
+	# Alias the same bottle via the environment and explicit selection.
+	alias = home / "alias"
+	alias.symlink_to(bottle, target_is_directory=True)
+	monkeypatch.setenv("WINEPREFIX", str(alias))
+	steam = home / ".local/share/Steam/steamapps"
+	steam.mkdir(parents=True)
+	library = tmp_path / "Extra library"
+	(steam / "libraryfolders.vdf").write_text(f'"path" "{library}"\n')
+	game = create(library / "steamapps/compatdata/1234/pfx")
+	(library / "steamapps/appmanifest_1234.acf").write_text('"name" "An Example"\n')
+	lutris = home / ".local/share/lutris/games"
+	lutris.mkdir(parents=True)
+	(lutris / "game.yml").write_text(f"game:\n  prefix: {create(home / 'lutris')}\n")
+	heroic = home / ".config/heroic/GamesConfig"
+	heroic.mkdir(parents=True)
+	(heroic / "game.json").write_text(json.dumps({"game": {"winePrefix": str(create(home / "heroic"))}}))
+	(heroic / "broken.json").write_text("{")
+	setup.registerKnownPrefix(create(home / "registered"))
+	create(home / ".wine")
+	custom = create(tmp_path / "Custom")
+	empty = home / "Games/Heroic/Prefixes/partial"
+	(empty / "drive_c").mkdir(parents=True)
+	entries = {e.name: e for e in prefixes.scanPrefixes([alias, custom])}
+	assert set(entries) == {
+		"A bottle",
+		"native",
+		"An Example",
+		"game",
+		"heroic",
+		"registered",
+		".wine",
+		"Custom",
+	}
+	assert entries["A bottle"].source == "Bottles (com.usebottles.bottles)"
+	assert entries["A bottle"].loader == runner
+	assert entries["An Example"].path == game
+	assert entries["game"].source == "Lutris"
+	assert entries["heroic"].source == "Heroic"
+	assert all(e.arch == "win32" and not e.configured for e in entries.values())
+	(bottle / "bottle.yml").write_text("Runner: ../outside\n")
+	with pytest.raises(FileNotFoundError):
+		setup.resolveRunner(bottle)
+
+
 def test_bottlesFlatpakSetupWithSandboxOnlyRunner(tmp_path: Path) -> None:
 	"""Run real Wine behind a stand-in Flatpak launcher. Neither runner works on the host."""
 	home = tmp_path / "home"
@@ -1291,18 +1359,24 @@ os.execvp(command, [command, *args])
 """,
 	)
 	flatpak.chmod(0o755)
-	options = ["--wine-prefix", str(prefix), "--wine-loader", str(binDir / "wine"), "--json"]
+	(prefix / "bottle.yml").write_text("Runner: 'Test runner'\n")
+	options = ["--wine-prefix", str(prefix), "--json"]
 	try:
 		setup = _runCli(["--setup-wine", *options], env=env, timeout=180)
 		assert setup.returncode == 0, (setup.stdout, setup.stderr)
 		assert json.loads(setup.stdout)["servicesUpdated"]
+		assert json.loads(setup.stdout)["wine"] == str(binDir / "wine")
 		systemReg = prefix / "system.reg"
 		assert "LindaWineBridge" in systemReg.read_text()
 		assert (prefix / "drive_c/ProgramData/Linda/wine-bridge.json").read_bytes() == bridge.read_bytes()
 		repeat = _runCli(["--setup-wine", *options], env=env)
 		assert repeat.returncode == 0, (repeat.stdout, repeat.stderr)
 		assert not json.loads(repeat.stdout)["servicesUpdated"]
-		remove = _runCli(["--unsetup-wine", *options], env=env)
+		(prefix / "bottle.yml").write_text("Runner: missing\n")
+		failed = _runCli(["--unsetup-wine", *options], env=env)
+		assert failed.returncode != 0
+		assert (prefix / "drive_c/Program Files/Linda/.linda-setup.json").is_file()
+		remove = _runCli(["--unsetup-wine", *options, "--wine-loader", str(binDir / "wine")], env=env)
 		assert remove.returncode == 0, (remove.stdout, remove.stderr)
 		assert json.loads(remove.stdout)["removedServices"]
 		assert "LindaWineBridge" not in systemReg.read_text()

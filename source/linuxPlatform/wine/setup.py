@@ -216,8 +216,49 @@ def _findProtonRunner(prefix: Path) -> WineRunner | None:
 	return None
 
 
+def bottlesRoots() -> tuple[Path, Path]:
+	home = Path.home()
+	return (
+		home / ".var/app/com.usebottles.bottles/data/bottles",
+		Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "bottles",
+	)
+
+
+def bottleSettings(prefix: Path) -> dict[str, str]:
+	"""Read just the top-level scalar fields used by Bottles."""
+	settings = {}
+	try:
+		with (prefix / "bottle.yml").open(encoding="utf-8", errors="replace") as stream:
+			for line in stream:
+				key, _, value = line.partition(":")
+				if key in ("Name", "Runner") and value.strip():
+					settings[key] = value.strip().strip("'\"")
+	except OSError:
+		pass
+	return settings
+
+
+def _bottleLoader(prefix: Path) -> Path | None:
+	flatpak, native = bottlesRoots()
+	root = prefix.parent.parent
+	if root not in (flatpak, native) or prefix.parent.name != "bottles":
+		return None
+	name = bottleSettings(prefix).get("Runner")
+	if root == native and (not name or name == "sys-wine"):
+		return None
+	if name and name not in (".", "..") and Path(name).name == name:
+		runners = root / "runners"
+		for binary in ("wine", "wine64"):
+			loader = runners / name / "bin" / binary
+			if _isExecutableFile(loader) and loader.resolve().is_relative_to(runners.resolve()):
+				return loader
+	raise FileNotFoundError("Cannot locate this bottle's Wine runner. Choose its Wine loader explicitly.")
+
+
 def resolveRunner(prefix: Path, wineLoader: str | Path | None = None) -> WineRunner:
 	"""Resolve the Wine or Proton binary and matching wineserver for *prefix*."""
+	if wineLoader is None:
+		wineLoader = _bottleLoader(prefix)
 	if wineLoader is not None and str(wineLoader).strip():
 		raw = str(wineLoader).strip()
 		expanded = os.path.expanduser(raw)
@@ -1024,7 +1065,9 @@ def unsetupPrefix(
 			)
 			removedServices = True
 		except (FileNotFoundError, subprocess.SubprocessError, OSError):
-			pass
+			# Keep installed services usable (and removal retryable) if their runner is unavailable.
+			if marker.get("servicesRegistered"):
+				raise
 
 	knownHashes: set[str] = set()
 	if (assets := paths.resolveWineAssets()) is not None:

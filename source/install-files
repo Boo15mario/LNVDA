@@ -415,6 +415,7 @@ linuxPlatform/wine/controller.py
 linuxPlatform/wine/discovery.py
 linuxPlatform/wine/manager.py
 linuxPlatform/wine/paths.py
+linuxPlatform/wine/prefixes.py
 linuxPlatform/wine/protocol.py
 linuxPlatform/wine/server.py
 linuxPlatform/wine/setup.py

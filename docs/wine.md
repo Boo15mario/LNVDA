@@ -44,16 +44,14 @@ Start the game again from Steam. To remove the setup, use the same paths with `-
 
 ## Bottles installed through Flatpak
 
-Close the Windows applications in the bottle before setup. Use the bottle and runner names from Bottles in place of `My Bottle` and `soda-11.0-10`.
+Close the Windows applications in the bottle before setup. Replace `My Bottle` with your bottle's folder name. Linda looks up the runner in `bottle.yml`.
 
 ```sh
 data="$HOME/.var/app/com.usebottles.bottles/data/bottles"
-linda --setup-wine \
-  --wine-prefix "$data/bottles/My Bottle" \
-  --wine-loader "$data/runners/soda-11.0-10/bin/wine"
+linda --setup-wine --wine-prefix "$data/bottles/My Bottle"
 ```
 
-With both paths in these directories, Linda runs the selected Wine loader and its matching wineserver inside the Bottles Flatpak. You do not need a separate system Wine installation. Linda mirrors its bridge information into the bottle's `C:\ProgramData\Linda` directory without changing Flatpak permissions.
+If the runner isn't detected, add `--wine-loader "$data/runners/soda-11.0-10/bin/wine"`, replacing `soda-11.0-10` with your runner's name. With both paths in these directories, Linda runs the selected Wine loader and its matching wineserver inside the Bottles Flatpak. You do not need a separate system Wine installation. Linda mirrors its bridge information into the bottle's `C:\ProgramData\Linda` directory without changing Flatpak permissions.
 
 Start the application again from Bottles. To remove the setup, use the same paths with `--unsetup-wine`.
 
