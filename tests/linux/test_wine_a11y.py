@@ -342,6 +342,47 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._writeReply(res)
 '''
 
+# Wine setup can show a progress dialog with no keyboard focus.
+SETUP_DIALOG_C = r"""
+#include <windows.h>
+#include <commctrl.h>
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
+	InitCommonControls();
+	HWND owner = CreateWindowW(L"Button", L"Start setup", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+		100, 100, 450, 180, NULL, NULL, inst, NULL);
+	SetForegroundWindow(owner);
+	SetFocus(owner);
+	MSG msg;
+	while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+		if (msg.message == WM_KEYDOWN && msg.wParam == VK_SPACE) break;
+		TranslateMessage(&msg);
+		DispatchMessageW(&msg);
+	}
+	HWND dlg = CreateWindowW(L"#32770", L"", WS_POPUP | WS_CAPTION | WS_SYSMENU,
+		100, 100, 450, 180, owner, NULL, inst, NULL);
+	if (!dlg) return 1;
+	CreateWindowW(L"Static", L"Updating the configuration", WS_CHILD | WS_VISIBLE,
+		10, 10, 340, 25, dlg, NULL, inst, NULL);
+	HWND bar = CreateWindowW(PROGRESS_CLASSW, L"", WS_CHILD | WS_VISIBLE,
+		10, 40, 340, 20, dlg, NULL, inst, NULL);
+	SendMessageW(bar, PBM_SETPOS, 35, 0);
+	CreateWindowW(L"Button", L"Install", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+		10, 75, 120, 35, dlg, (HMENU)IDOK, inst, NULL);
+	ShowWindow(dlg, SW_SHOW);
+	SetForegroundWindow(dlg);
+	SetFocus(NULL);
+	while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+		if (!IsDialogMessageW(dlg, &msg)) {
+			TranslateMessage(&msg);
+			DispatchMessageW(&msg);
+		}
+	}
+	return 0;
+}
+"""
+
+
 WIN32_DEMO_C = r"""
 #define WIN32_LEAN_AND_MEAN
 #define UNICODE
@@ -2329,6 +2370,22 @@ def _activateWindow(title: str) -> None:
 		desktopSession._swayFocus(title)
 	else:
 		subprocess.run(["wmctrl", "-F", "-a", title], check=False, capture_output=True)
+
+
+def test_setupDialogWithoutKeyboardFocus(wineRig: _WineTestHarness, tmp_path: Path) -> None:
+	exe = _compileFixture(SETUP_DIALOG_C, tmp_path / "setup_dialog.exe", "x64")
+	wineRig.spawnWine(exe)
+	wineRig.startBridge()
+	wineRig.waitUntilFocus(lambda f: f["isWine"] and f["name"] == "Start setup")
+	mark = wineRig.desktop.mark()
+	wineRig.desktop.press("space")
+	focus = wineRig.waitUntilFocus(lambda f: f["isWine"] and f["role"] == "DIALOG")
+	assert "Updating the configuration" in (focus["description"] or "")
+	wineRig.desktop.expect("dialog Updating the configuration", since=mark, timeout=5.0)
+	children = wineRig.query("inspectChildren")["children"]
+	assert any(c["role"] == "PROGRESSBAR" and c["value"] == "35%" for c in children), children
+	assert any(c["role"] == "BUTTON" and c["name"] == "Install" for c in children), children
+	wineRig.finishClean()
 
 
 @pytest.mark.parametrize("arch", ["x64", "x86"])
