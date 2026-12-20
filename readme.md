@@ -9,7 +9,15 @@ It takes its keys from the X server in an X11 session, and in a Wayland session 
 
 Linda is based on NVDA 2026.3.1 by NV Access and the NVDA contributors.
 It is an independent project and is not affiliated with or endorsed by NV Access.
-Please report problems with Linda [here](https://github.com/Mudb0y/linda/issues), never to NV Access.
+Please report problems with Linda [here](https://github.com/getlinda/linda/issues), never to NV Access.
+
+## Before contributing
+
+Small fixes and reports from real machines are welcome. Check the [contribution guide](CONTRIBUTING.md) for how to find work in progress, test a change and share logs safely.
+
+**Please agree on the scope with a maintainer before starting a large change.** This includes packaging, installers, updates, build and release workflows, architecture and substantial changes to shared NVDA code.
+
+We are already working on native packages. [Join the packaging discussion in #232](https://github.com/getlinda/linda/issues/232) to coordinate work or volunteer to test on your distribution.
 
 ## Where it stands
 
