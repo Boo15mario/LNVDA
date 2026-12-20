@@ -559,49 +559,7 @@ When you report a problem, say which distribution and desktop you use and attach
 
 ## Building and working on it
 
-`nix build` builds the package. `nix develop` provides the development dependencies. You can also
-use your distribution's development tools and Python 3.13 or newer. Activate a virtual environment
-before `meson setup` so Meson selects its interpreter, or name one with `-Dpython=PATH`; the installed
-`linda` command runs the same interpreter. `nix develop .#python314` and `nix develop .#python315` are the dev shells on Python 3.14 and 3.15. For testing with uv, include the `linux-tests`
-and `unit-tests` dependency groups.
-
-After configuring a build directory, these commands build Linda, launch it, and run the named test groups.
-
-```sh
-meson compile -C build
-LINDA_AUDIO_SINK=pipewire meson devenv -C build linda
-meson test -C build --suite linux-unit --suite linux-rig --suite linux-audio
-```
-
-The build puts the runnable application and its generated data under `build/dev`. The rig runs
-tests in a sandbox with its own display, session bus, accessibility bus and sound server. To run
-pytest directly with the same build paths, run the following command from the checkout.
-
-```sh
-LINDA_RIG_WM=marco meson devenv -C build --workdir "$PWD" \
-  tests/linux/rig python3 -m pytest tests/linux
-```
-
-Some integration tests need additional tools or a host that supports nested sandboxes. linda-keyd's
-tests that take real keyboards run in the flake's virtual machines.
-
-The package itself is built by a Meson build, which a distribution can use too.
-`meson setup`, `meson compile` and `meson install` install the `linda` command, NVDA's Python tree under `share/linda`, the four native libraries under `lib/linda` and linda-keyd under `libexec/linda`, a desktop entry, the software centre's metadata, manual pages and the licence.
-With the option `keyd_service` it also installs what runs linda-keyd as a system service: its systemd unit, its system user, the loading of the uinput module and its polkit action.
-The build needs Python 3.13 or newer with the modules Linda imports, cargo, a C++ compiler, PipeWire, AT-SPI, ICU and liblouis with its Python bindings, and the Unicode CLDR's annotations, as Debian's unicode-cldr-core, Fedora's cldr-emoji-annotation or Arch's unicode-cldr installs them.
-Linda's tests are run on Python 3.13 and 3.14, and in part on 3.15, where PyQt6 does not build yet.
-It generates NVDA's CLDR symbol dictionaries from the annotations, or, with the option `cldr_data` naming a copy of NV Access's nvda-cldr data, copies the ones NVDA ships.
-Without other options it speaks with the distribution's own eSpeak NG, which has not been tested yet; the flake uses the eSpeak NG that NVDA pins.
-`meson setup` names each module the interpreter lacks, and warns, without stopping, of those Linda can do without, naming what is lost: BRLTTY's Python bindings (`brlapi`), `fast_diff_match_patch`, `fuzzysearch`, `bleak` and `pywayland`.
-MathCAT, the math reader NVDA uses, is built from its crate with Linda's other Rust code, behind a C interface that `source/libmathcat_py.py` loads in place of MathCATForPython's module, so math is read on any Python version; Meson installs its speech and braille rules from the crate.
-With liblouis older than 3.35.0, braille cannot read a table's language and takes the interface language for it; `meson setup` warns of that.
-wxPython must be 4.3.2 or newer, the first whose lists GTK can read, and no distribution ships it yet.
-A package can install it into a directory of its own and name that directory with the option `private_modules`; Linda puts it ahead of the interpreter's own modules, and `meson setup` checks the wxPython there.
-A release tarball made with `meson dist` carries the documentation already built, so that a build from it needs neither lxml nor the Markdown extensions the documentation is built with; the option `prebuilt_docs` names such documentation elsewhere.
-`meson.options` lists every option.
-The [openSUSE Build Service recipes](packaging/obs/README.md) build native RPMs for Tumbleweed.
-
-The Linux platform layer lives in `source/linuxPlatform`, and `engine` holds the native components.
+The [build and test guide](docs/building.md) covers the Nix development shell, Meson builds with distribution tools, sandboxed X11 and Wayland tests, and checking a staged installation. See [Contributing to Linda](CONTRIBUTING.md) before starting a change.
 
 ## Licence and credit
 

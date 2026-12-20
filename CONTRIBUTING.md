@@ -48,7 +48,7 @@ Tell us which checks you ran, where you ran them and what remains untested. If y
 
 ### Build and test
 
-Follow the [build and test instructions](AGENTS.md#build-and-test-commands) to configure the Meson build directory once. From the repository root, rebuild after native changes and run lint.
+Follow the [build and test instructions](docs/building.md#build-from-a-checkout) to configure the Meson build directory once. From the repository root, rebuild after native changes and run lint.
 
 ```sh
 nix develop . -c meson compile -C build
