@@ -963,11 +963,17 @@ def test_freshPrefixZeroWiringAccessibilityAndBrowse(
 			nvda.assertClean()
 
 
-def test_freshPrefixAppFirstThenLindaAttaches(tmp_path: Path, seamlessApps: SeamlessApps) -> None:
+@pytest.mark.parametrize("proton", [False, True])
+def test_freshPrefixAppFirstThenLindaAttaches(
+	tmp_path: Path, seamlessApps: SeamlessApps, proton: bool
+) -> None:
 	"""Starting Linda while a 32-bit Wine app is already running discovers and bridges it."""
 	d = tmp_path / "app-first"
 	d.mkdir()
 	prefix = tmp_path / "app-first-pfx"
+	if proton:
+		prefix = tmp_path / "compatdata" / "629730" / "pfx"
+		prefix.parent.mkdir(parents=True)
 	statusPath = d / "status.json"
 	hooks = _prepareHooksDir(d / "hooks")
 
@@ -995,6 +1001,10 @@ def test_freshPrefixAppFirstThenLindaAttaches(tmp_path: Path, seamlessApps: Seam
 			mark = desktop.mark()
 			desktop.press("Tab")
 			_waitForSpoken(desktop, "Enable Option", since=mark, timeout=12.0)
+			if proton:
+				# Keep Linda running while the last client exits, as Steam does between launches.
+				_stopProc(uiProc)
+				subprocess.run(["wineserver", "-w"], env=wineEnv, timeout=20, check=True)
 		finally:
 			_stopProc(uiProc)
 			_killWineserver(prefix)
@@ -1867,6 +1877,10 @@ def test_protonDiscoveryFollowsGameLifetime(tmp_path: Path) -> None:
 		addProcess("BladeAndSorcery", game)  # Linux truncates comm to 15 bytes.
 		disc.scanOnce()
 		assert spawn.call_count == 2
+		for call in spawn.call_args_list:
+			assert "--system" in call.args[0]
+			assert "--stdin-eof" not in call.args[0]
+			assert call.kwargs["stdin"] == subprocess.DEVNULL
 		entries.pop()
 		addProcess("start.exe", "start.exe", "/exec", r"Z:\linda_ncalrpc_host64.exe", "--stdin-eof")
 		disc.scanOnce()

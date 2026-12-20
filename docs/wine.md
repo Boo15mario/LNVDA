@@ -101,7 +101,7 @@ Linda uses Windows helper programs without patching Wine. They connect to Linda 
 1. Linda looks for Wine processes owned by the current user in `/proc` and checks for live `/tmp/.wine-<uid>/server-*` sockets. It prioritizes the focused window.
 2. It identifies the Wine runner and prefix from the running processes, using `WINELOADER`, `WINESERVER`, `LD_LIBRARY_PATH`, `WINEPREFIX` or `STEAM_COMPAT_DATA_PATH/pfx`. It checks whether the prefix is `win64` or `win32`.
 3. It puts the matching `nvdaControllerClient64.dll`, `nvdaControllerClient32.dll` and `nvdaControllerClient.dll` files in the prefix's Windows system directories. It leaves third-party DLLs alone.
-4. Linda starts the helpers needed for the prefix unless they are already connected. On WoW64, `linda_wine_bridge64.exe` starts `linda_wine_helper32.exe` for 32-bit hooks. The Controller Client uses `linda_ncalrpc_host{64,32}.exe --stdin-eof`.
+4. Linda starts the helpers needed for the prefix unless they are already connected. On WoW64, `linda_wine_bridge64.exe` starts `linda_wine_helper32.exe` for 32-bit hooks. Under Proton the bridge and Controller Client host run as Wine system processes so they can exit with the game. With other Wine runners, the Controller Client host uses `--stdin-eof`.
 
 ### Services and containers
 

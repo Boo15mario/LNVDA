@@ -157,6 +157,7 @@ class DiscoveredPrefix:
 	hasUnmanagedBridge: bool = False
 	hasUnmanagedNcalrpc: bool = False
 	hasNonLindaClient: bool = False
+	isProton: bool = False
 	mountIsolated: bool = False
 	nsenterPrefix: list[str] = field(default_factory=list)
 
@@ -1107,6 +1108,7 @@ class WinePrefixDiscovery:
 					hasUnmanagedBridge=hasUnmanagedBridge,
 					hasUnmanagedNcalrpc=hasUnmanagedNcalrpc,
 					hasNonLindaClient=hasNonLindaClient,
+					isProton=isProton,
 					mountIsolated=mountIsolated,
 					nsenterPrefix=nsenterPrefix,
 				)
@@ -1414,6 +1416,10 @@ class WinePrefixDiscovery:
 				if self._stopEvent.is_set():
 					return
 				cmd = [*dp.nsenterPrefix, dp.wineBin, str(assets.bridgeExe)]
+				# Steam can outlive our launcher process and keep its pipes open. Let
+				# wineserver signal both helpers when the last application exits.
+				if dp.isProton:
+					cmd.append("--system")
 				try:
 					proc = subprocess.Popen(
 						cmd,
@@ -1443,12 +1449,17 @@ class WinePrefixDiscovery:
 				if self._stopEvent.is_set():
 					return
 				hostExe = assets.ncalrpcHost32Exe if dp.arch == "win32" else assets.ncalrpcHost64Exe
-				cmd = [*dp.nsenterPrefix, dp.wineBin, str(hostExe), "--stdin-eof"]
+				cmd = [
+					*dp.nsenterPrefix,
+					dp.wineBin,
+					str(hostExe),
+					"--system" if dp.isProton else "--stdin-eof",
+				]
 				try:
 					proc = subprocess.Popen(
 						cmd,
 						env=dp.runnerEnv,
-						stdin=subprocess.PIPE,
+						stdin=subprocess.DEVNULL if dp.isProton else subprocess.PIPE,
 						stdout=subprocess.DEVNULL,
 						stderr=subprocess.DEVNULL,
 						start_new_session=True,
