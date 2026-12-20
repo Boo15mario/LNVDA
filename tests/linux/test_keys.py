@@ -234,6 +234,51 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		inputHook.WATCH_INTERVAL = 30
 """
 
+#: NVDA takes the whole keyboard, or gives it back, as F9 is pressed under the NVDA key and before that
+#: press is answered, as Remote Access does as NVDA+alt+tab switches to the controlled computer and back.
+TAKER_PLUGIN = """
+import time
+
+import globalPluginHandler
+import inputCore
+from linuxPlatform import inputHook
+from logHandler import log
+
+VK_F9 = 0x78
+taking = False
+
+
+def takes():
+	return taking
+
+
+def onRawKey(vkCode, pressed, **kwargs):
+	global taking
+	if pressed and vkCode == VK_F9:
+		taking = not taking
+		inputHook._changed.set()
+		deadline = time.monotonic() + 5
+		while inputHook._holding != taking and time.monotonic() < deadline:
+			time.sleep(0.01)
+		# Until the X thread has taken it, as the watcher hands it the hold.
+		inputHook._source._x.awaitCommands(5)
+		log.info(f"keyboard taker: holding {inputHook._holding}")
+		return False
+	# Every key goes to the other computer while the keyboard is taken, as Remote Access sends it.
+	return not taking
+
+
+class GlobalPlugin(globalPluginHandler.GlobalPlugin):
+	def __init__(self):
+		super().__init__()
+		inputHook.keyboardTakers.append(takes)
+		inputCore.decide_handleRawKey.register(onRawKey)
+
+	def terminate(self):
+		inputCore.decide_handleRawKey.unregister(onRawKey)
+		inputHook.keyboardTakers.remove(takes)
+"""
+
 
 def blockHooks(directory: Path, plugin: str = BLOCK_PLUGIN) -> dict[str, str]:
 	hooks = directory / "hooks"
@@ -530,6 +575,30 @@ def test_inputHelpHoldsTheKeyboardFromTheNextKey(desktop: DesktopSession, keyboa
 	keys.quit().assertClean(logNames=("nvda.log",))
 
 
+def test_keysTypedWhileNVDATakesTheKeyboardAreNotLeftForTheApplication(
+	desktop: DesktopSession, keyboard: Keyboard, tmp_path: Path
+):
+	"""NVDA taking the whole keyboard before it answers a key kept under the NVDA key, as Remote Access
+	does as NVDA+alt+tab switches to the controlled computer, kept that key's grab of its own as well,
+	which froze the keyboard: the X server held back every key typed while the other computer had them,
+	and gave them all to the application, and to NVDA, once NVDA gave the keyboard back."""
+	keys = KeySession(desktop, tmp_path, "desktop", env=blockHooks(tmp_path, TAKER_PLUGIN))
+	launch = desktop.nvda
+	keyboard.press(keys.chord("F9"))
+	launch.waitForLog("keyboard taker: holding True", 5)
+	time.sleep(0.3)
+	keyboard.type("xyz")
+	time.sleep(0.3)
+	keyboard.press(keys.chord("F9"))
+	launch.waitForLog("keyboard taker: holding False", 5)
+	time.sleep(1)
+	assert entryState()[0] == ENTRY_TEXT, "keys typed while NVDA had the keyboard reached the field"
+	# The keyboard is the application's again.
+	keyboard.press("a")
+	waitForEntry("a")
+	keys.quit().assertClean(logNames=("nvda.log",))
+
+
 def test_controlCancelsReading(desktop: DesktopSession, tmp_path: Path):
 	keys = KeySession(
 		desktop,
@@ -801,6 +870,38 @@ def reaches(key, timeout=3.0):
 		time.sleep(0.05)
 	return False
 """
+
+#: Put python-xlib's request number one ahead of the server's on this connection alone. The
+#: next property reply then fails the same sequence check as in issue 219.
+OUT_OF_SYNC_CHILD = r"""
+first = makeWindow()
+source.setCapture("browse")
+assert source.awaitCommands(3)
+old = source._display
+
+def loseSync():
+	old.display.request_serial = (old.display.request_serial + 1) % 65536
+	source._windowPid(source._captureWindow)
+
+source._post(loseSync)
+assert source.awaitCommands(5)
+result = {
+	"reconnected": source._display is not old,
+	"reached": reaches("space", timeout=1),
+	"delivered": (0x20, False) in delivered,
+	"ordinary": reaches("a"),
+}
+source.stop()
+"""
+
+
+def test_unexpectedXReplyRestoresKeyboardAndDocumentGrabs(tmp_path: Path):
+	with DesktopSession(tmp_path / "desktop", windowManager=False):
+		done = harness.runChild(tmp_path, SOURCE_CHILD + OUT_OF_SYNC_CHILD, timeout=30)
+	assert done.error is None, done.error
+	done.assertClean()
+	assert done.value == {"reconnected": True, "reached": False, "delivered": True, "ordinary": True}
+
 
 #: Shift+Tab in browse mode, the Tab kept and sent back by NVDA a moment later as
 #: KeyboardInputGesture.send sends it, while the person still holds both keys; then let go of in
