@@ -2876,3 +2876,47 @@ def test_discoveryNonWineCacheSkipsEnvironAndSocketScan(monkeypatch: pytest.Monk
 	assert disc._hasActiveWine is False
 	socketSpy.assert_not_called()
 	activeWinSpy.assert_not_called()
+
+
+def test_noShimsSurvivesDiscoveryAndWrappedLaunch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+	"""A game with its own Controller Client can keep Linda's DLLs off its search path (#221)."""
+	_ensureSourceOnPath()
+	from unittest import mock
+
+	from linuxPlatform.wine import discovery, paths, setup
+
+	prefix = tmp_path / "pfx"
+	system = prefix / "drive_c" / "windows" / "system32"
+	system.mkdir(parents=True)
+	(prefix / "system.reg").write_text("#arch=win64\n", encoding="utf-8")
+	original = system / "nvdaControllerClient64.dll"
+	original.write_bytes(b"third party client")
+	monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+	monkeypatch.setenv("WINEPATH", "original")
+	assets = paths.resolveWineAssets()
+	assert assets is not None
+	setup.setupPrefix(prefix, installShims=False, registerServices=False)
+	disc = discovery.WinePrefixDiscovery(mock.MagicMock())
+	entry = discovery.DiscoveredPrefix(
+		str(prefix),
+		str(prefix),
+		"win64",
+		"wine",
+		None,
+		{},
+		hasNonLindaClient=True,
+		hasUnmanagedBridge=True,
+		hasUnmanagedNcalrpc=True,
+	)
+	with mock.patch.object(disc, "_discoverPrefixes", return_value=[entry]):
+		disc.scanOnce()
+	assert list(system.iterdir()) == [original]
+	with mock.patch.dict(os.environ):
+		with mock.patch.object(os, "execvp", side_effect=SystemExit), pytest.raises(SystemExit):
+			setup.wrapWineCommand(["wine"], prefix=prefix)
+		assert str(assets.binDir) not in os.environ["WINEPATH"]
+	assert list(system.iterdir()) == [original]
+	assert original.read_bytes() == b"third party client"
+	setup.setupPrefix(prefix, installShims=True, registerServices=False)
+	assert (system / "nvdaControllerClient.dll").is_file()
+	assert original.read_bytes() == b"third party client"

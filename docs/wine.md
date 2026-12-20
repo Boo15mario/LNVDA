@@ -75,7 +75,9 @@ linda --unsetup-wine "$HOME/.wine"
 
 For other prefixes, use `--wine-prefix` and pass the matching runner's Wine executable with `--wine-loader`, as in the [Bottles example](#bottles-installed-through-flatpak). Use the same paths for removal. Without an explicit prefix, Linda checks `$STEAM_COMPAT_DATA_PATH/pfx`, then `$WINEPREFIX` and finally `~/.wine`.
 
-Setup runs without a display and leaves a running Linda instance alone. It initializes a new prefix with `wineboot --init` if needed. You can repeat setup to refresh the files. Use `--no-shims` to skip installing Controller Client DLLs, `--no-services` to skip registering Windows services or `--json` to print machine-readable results.
+Setup runs without a display and leaves a running Linda instance alone. It initializes a new prefix with `wineboot --init` if needed. You can repeat setup to refresh the files. Use `--no-services` to skip registering Windows services or `--json` to print machine-readable results.
+
+If a game ships its own Controller Client, add `--no-shims` to `--setup-wine` to skip installing Linda's Controller Client DLLs. Automatic discovery and `--wine-exec` respect that choice for this prefix. Existing files stay in place. To enable installation again, repeat setup without `--no-shims`.
 
 ## Troubleshooting
 

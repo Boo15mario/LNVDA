@@ -1358,7 +1358,9 @@ class WinePrefixDiscovery:
 
 			if self._stopEvent.is_set():
 				return
-			self._stageControllerDlls(Path(dp.prefixReal), dp.prefixReal, dp.arch, assets)
+			marker = setup.readSetupMarker(Path(dp.prefixReal))
+			if not marker or marker.get("installShims") is not False:
+				self._stageControllerDlls(Path(dp.prefixReal), dp.prefixReal, dp.arch, assets)
 
 			with self._lock:
 				bridgeProc = state.bridgeProc
@@ -1396,7 +1398,6 @@ class WinePrefixDiscovery:
 			if now < state.backoffUntil:
 				continue
 
-			marker = setup.readSetupMarker(Path(dp.prefixReal))
 			if (
 				marker
 				and marker.get("servicesRegistered")

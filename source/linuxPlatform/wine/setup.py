@@ -612,13 +612,22 @@ def installPrefixFiles(
 	assets: paths.WineAssetPaths,
 	arch: str,
 	*,
-	installShims: bool = True,
+	installShims: bool | None = None,
 ) -> list[Path]:
 	"""Idempotently stage bridge/host PE files and controller shims into *prefix*."""
 	programFilesLinda = findCaseInsensitivePath(prefix, "drive_c", "Program Files", "Linda")
 	programFilesLinda.mkdir(parents=True, exist_ok=True)
 
 	marker = readSetupMarker(prefix) or {}
+	# Only explicit setup changes the preference. A wrapped launch may be
+	# staging helpers before the prefix has a system32 directory.
+	if installShims is not None:
+		marker["installShims"] = installShims
+	else:
+		installShims = (
+			marker.get("installShims") is not False
+			and findCaseInsensitivePath(prefix, "drive_c", "windows", "system32").is_dir()
+		)
 	prevShims = marker.get("stagedShims")
 	prevShimsMap = prevShims if isinstance(prevShims, dict) else {}
 
@@ -1156,7 +1165,7 @@ def wrapWineCommand(
 		os.environ.get("PRESSURE_VESSEL_FILESYSTEMS_RO", ""),
 		str(runtimeDir),
 	)
-	if assets is not None:
+	if assets is not None and (readSetupMarker(resolvedPrefix) or {}).get("installShims") is not False:
 		winBinDir = f"Z:{assets.binDir}"
 		os.environ["WINEPATH"] = _prependWinePath(os.environ.get("WINEPATH", ""), winBinDir)
 
@@ -1172,7 +1181,7 @@ def wrapWineCommand(
 		if driveC.is_dir():
 			hasSys32 = findCaseInsensitivePath(resolvedPrefix, "drive_c", "windows", "system32").is_dir()
 			try:
-				installPrefixFiles(resolvedPrefix, assets, arch, installShims=hasSys32)
+				installPrefixFiles(resolvedPrefix, assets, arch)
 				stagedBinDir = findCaseInsensitivePath(resolvedPrefix, "drive_c", "Program Files", "Linda")
 			except OSError:
 				stagedBinDir = None
