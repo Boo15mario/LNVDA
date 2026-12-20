@@ -10,6 +10,16 @@ If you hear nothing, check which launcher you use.
 * [Bottles installed through Flatpak](#bottles-installed-through-flatpak) can use its own Wine installation.
 * For [Wine, Lutris, Heroic or another runner](#set-up-a-wine-prefix), check that Linda has the correct prefix and Wine executable.
 
+## Set up a prefix from the Tools menu
+
+1. Close the Windows applications in the prefix. Open Linda's menu with **Linda+N** and choose **Tools → Wine prefix setup**. This command appears when your build includes the Wine bridge.
+2. Use the arrow keys to select a prefix. Linda reads its name, launcher, architecture and setup status. Choose **Browse** if it's missing. Select the folder containing `system.reg` and `drive_c`.
+3. Tab to **Details** to review the paths. Use **Choose loader** if the Wine executable is missing or belongs to a different runner. For a Flatpak bottle, choose the executable under the bottle's `runners` directory.
+4. If the application provides its own Controller Client, you can uncheck **Install missing NVDA Controller Client DLLs** for that prefix. This leaves existing libraries in place.
+5. Choose **Set up selected** and check the paths before confirming. **Set up all** lists every detected prefix and skips ones without a loader. Wait for the completion message, then start the application from its usual launcher.
+
+Use **Refresh** to scan again. To undo a setup, select the prefix and choose **Remove setup**. This removes Linda's services and files and keeps the prefix and its applications.
+
 ## Steam and Proton
 
 Wait for the game itself to start. Linda ignores Steam launchers waiting for a game to exit and Wine services left running after it closes.

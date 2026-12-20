@@ -1235,6 +1235,54 @@ def test_setupWineIdempotencyAndServiceAutoStart(
 # ---------------------------------------------------------------------------
 # Custom WINELOADER & pressure-vessel Container Simulation
 # ---------------------------------------------------------------------------
+def test_winePrefixSetupFromToolsMenu(tmp_path: Path, desktop: DesktopSession) -> None:
+	"""Set up and remove services from the keyboard, using real Wine in the rig."""
+	from ownGuiSession import AT_START, startAtFixture
+
+	prefix = tmp_path / "Example"
+	env = {**WINE_ENV_DEFAULTS, "WINEPREFIX": str(prefix), "LINDA_WINE_DISABLE_DISCOVERY": "1"}
+	for command in (["wine", "wineboot", "--init"], ["wineserver", "-w"]):
+		subprocess.run(command, env={**os.environ, **env}, timeout=60, check=True, capture_output=True)
+	nvda = startAtFixture(desktop, env=env)
+	desktopSession.step(desktop, "Insert+n", "Preferences sub Menu P 1 of 9")
+	desktopSession.step(desktop, "t", "View log L 1 of 7")
+	desktopSession.step(
+		desktop,
+		"w",
+		"Wine prefix setup dialog…",
+		"Prefixes: list",
+		"Example, Wine, win 64, Not configured 1 of 1",
+	)
+	marker = prefix / "drive_c/Program Files/Linda/.linda-setup.json"
+	# Bulk setup must default to no.
+	mark = desktop.mark()
+	desktop.press("Alt+a")
+	_waitForSpoken(desktop, "Set up Linda", since=mark, timeout=5)
+	desktop.press("Return")
+	time.sleep(0.3)
+	assert not marker.exists()
+	desktop.press("Alt+d")
+	mark = desktop.mark()
+	desktop.press("Alt+s")
+	_waitForSpoken(desktop, "Set up Linda", since=mark, timeout=5)
+	desktop.press("Alt+y")
+	_waitForSpoken(desktop, "Wine prefix changes complete", since=mark, timeout=60)
+	assert json.loads(marker.read_text())["servicesRegistered"]
+	assert json.loads(marker.read_text())["installShims"] is False
+	assert not (prefix / "drive_c/windows/system32/nvdaControllerClient.dll").exists()
+	assert "LindaWineBridge" in (prefix / "system.reg").read_text()
+	mark = desktop.mark()
+	desktop.press("Alt+r")
+	_waitForSpoken(desktop, "Remove Linda", since=mark, timeout=5)
+	desktop.press("Alt+y")
+	_waitForSpoken(desktop, "Wine prefix changes complete", since=mark, timeout=60)
+	assert not marker.exists()
+	assert "LindaWineBridge" not in (prefix / "system.reg").read_text()
+	desktopSession.step(desktop, "Escape", *AT_START)
+	desktop.close()
+	nvda.assertClean()
+
+
 def test_scanInitializedPrefixes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 	_ensureSourceOnPath()
 	from linuxPlatform.wine import prefixes, setup
