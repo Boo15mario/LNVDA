@@ -67,8 +67,9 @@ autostart setting still controls Linda after sign-in.
 
 The greeter masks all editable text, including the username in **Not listed?**. GNOME can expose a
 revealed password as an ordinary editable field. The same mask covers that case without relying on
-the field's name, language or prior focus. GNOME handles keyboard navigation directly and Linda
-automatically restarts if the reader crashes.
+the field's name, language or prior focus. GNOME handles keyboard navigation directly. If the reader
+crashes, Linda tries again after two seconds. Repeated startup failures increase the delay to at most
+30 seconds. Returning to the login screen with **Switch User** clears the delay.
 
 ### linda-keyd on other distributions
 

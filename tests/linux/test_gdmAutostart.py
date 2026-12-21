@@ -177,12 +177,77 @@ callback, args = scheduled.pop()
 callback(*args)
 active = True
 supervisor.update()
+# Switch back before the old reader finishes exiting. Its kill timer must leave the new one alone.
+active = False
+supervisor.update()
+oldReader = supervisor.reader
+active = True
+supervisor.update()
+oldReader.callback(oldReader, None)
+callback, args = scheduled.pop()
+callback(*args)
 result = events
 """,
 		prepare="appDir",
 	)
 	assert done.error is None, done.error
-	assert done.value == ["start", "start", "stop", "start"]
+	assert done.value == ["start", "start", "stop", "start", "stop", "start"]
+
+
+def test_greeterBacksOffAfterRepeatedFailuresButResumesImmediately(tmp_path: Path):
+	done = harness.runChild(
+		tmp_path,
+		"""
+from types import SimpleNamespace
+from linuxPlatform import gdmSupervisor as gdm
+
+active = True
+now = 0
+timers = {}
+delays = []
+
+
+def schedule(delay, callback):
+	delays.append(delay)
+	timers[len(delays)] = callback
+	return len(delays)
+
+
+def spawn(*args):
+	return SimpleNamespace(wait_async=lambda *a: None, wait_finish=lambda *a: None)
+
+
+gdm.GLib = SimpleNamespace(
+	MainLoop=lambda: None, timeout_add=schedule, source_remove=timers.pop, SOURCE_REMOVE=False,
+)
+gdm.Gio = SimpleNamespace(Subprocess=SimpleNamespace(new=spawn), SubprocessFlags=SimpleNamespace(NONE=0))
+gdm.monotonic = lambda: now
+gdm.gdmAutostart.isEnabled = lambda: True
+gdm._property = lambda session, property: active
+supervisor = gdm.Supervisor(SimpleNamespace(get_name_owner=lambda: "logind"), ["reader"])
+supervisor.update()
+for _ in range(7):
+	supervisor._readerExited(supervisor.reader, None)
+	now += delays[-1] / 1000
+	timers.pop(supervisor.retry)()
+
+# A crash after a long, working session gets the short initial delay again.
+now += 120
+supervisor._readerExited(supervisor.reader, None)
+timers.pop(supervisor.retry)()
+supervisor._readerExited(supervisor.reader, None)
+active = False
+supervisor.update()
+active = True
+supervisor.update()
+result = [delays, bool(timers), supervisor.reader is not None]
+""",
+		prepare="appDir",
+	)
+	assert done.error is None, done.error
+	delays, pending, reading = done.value
+	assert delays == [2000, 4000, 8000, 16000, 30000, 30000, 30000, 2000, 4000]
+	assert reading and not pending
 
 
 def test_cancelledAuthorizationKeepsOtherSettings(tmp_path: Path):

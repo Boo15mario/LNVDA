@@ -5,6 +5,7 @@ import os
 import signal
 import sys
 from pathlib import Path
+from time import monotonic
 
 from gi.repository import Gio, GLib
 
@@ -15,6 +16,8 @@ _LOGIN = "org.freedesktop.login1"
 _MANAGER = "/org/freedesktop/login1"
 _SESSION = f"{_LOGIN}.Session"
 _RETRY_MS = 2000
+_MAX_RETRY_MS = 30000
+_STABLE_SECONDS = 60
 
 
 def runtimeDirectory() -> Path:
@@ -76,20 +79,30 @@ class Supervisor:
 		self.loop = GLib.MainLoop()
 		self.reader = None
 		self.retry = 0
+		self.retryDelay = _RETRY_MS
+		self.startedAt: float | None = None
 		self.stopping = False
 
 	def update(self, *_args):
 		active = self.session.get_name_owner() and _property(self.session, "Active") is True
 		if not self.stopping and active and gdmAutostart.isEnabled():
 			if self.reader is None and not self.retry:
+				self.startedAt = monotonic()
 				try:
 					self.reader = Gio.Subprocess.new(self.command, Gio.SubprocessFlags.NONE)
 				except GLib.Error as error:
 					print(f"Linda GDM: could not start the reader: {error.message}", file=sys.stderr)
-					self.retry = GLib.timeout_add(_RETRY_MS, self._retry)
+					self._scheduleRetry()
 				else:
 					self.reader.wait_async(None, self._readerExited)
-		elif self.reader is not None:
+			return
+		# Switching back to the greeter must not have to wait out a previous crash's delay.
+		if self.retry:
+			GLib.source_remove(self.retry)
+			self.retry = 0
+		self.retryDelay = _RETRY_MS
+		if self.reader is not None and self.startedAt is not None:
+			self.startedAt = None
 			self.reader.send_signal(signal.SIGTERM)
 			GLib.timeout_add_seconds(3, self._kill, self.reader)
 
@@ -103,8 +116,18 @@ class Supervisor:
 		self.reader = None
 		if self.stopping:
 			self.loop.quit()
+		elif self.startedAt is None:
+			# We stopped it deliberately. The greeter might have regained the seat while it exited.
+			self.update()
 		else:
-			self.retry = GLib.timeout_add(_RETRY_MS, self._retry)
+			self._scheduleRetry()
+
+	def _scheduleRetry(self):
+		"""Retry a single crash promptly, but slow down if the reader repeatedly fails at startup."""
+		if self.startedAt is not None and monotonic() - self.startedAt >= _STABLE_SECONDS:
+			self.retryDelay = _RETRY_MS
+		self.retry = GLib.timeout_add(self.retryDelay, self._retry)
+		self.retryDelay = min(self.retryDelay * 2, _MAX_RETRY_MS)
 
 	def _retry(self):
 		self.retry = 0
