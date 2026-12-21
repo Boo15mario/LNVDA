@@ -659,6 +659,7 @@ textUtils/icu.py
 textUtils/segFlag.py
 textUtils/uniscribe.py
 tones.py
+touchHandler.py
 treeInterceptorHandler.py
 ui.py
 utils/__init__.py
