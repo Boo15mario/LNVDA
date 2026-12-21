@@ -20,6 +20,7 @@ import runpy
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -155,6 +156,12 @@ def test_installsTheLayoutAndNothingElse(installed: Installed):
 		f"{PREFIX}/share/metainfo/io.github.mudb0y.linda.metainfo.xml",
 		f"{PREFIX}/share/man/man1/linda.1",
 		f"{PREFIX}/share/man/man1/linda-say.1",
+		f"{PREFIX}/lib/linda-gdm/launch.py",
+		f"{PREFIX}/lib/linda-gdm/linda-set-gdm-autostart",
+		f"{PREFIX}/lib/systemd/user/linda-gdm.service",
+		f"{PREFIX}/lib/systemd/user/gnome-session@gnome-login.target.d/50-linda.conf",
+		f"{PREFIX}/share/gdm/greeter/autostart/linda-gdm.desktop",
+		f"{PREFIX}/share/polkit-1/actions/io.github.mudb0y.linda.gdm.policy",
 		*(f"{installed.libDir}/linda/{name}" for name in LIBRARIES),
 		f"{PREFIX}/libexec/linda/linda-keyd",
 	}
@@ -195,6 +202,21 @@ def test_installsTheLayoutAndNothingElse(installed: Installed):
 	assert (appDir / "copying.txt").read_bytes() == (ROOT / "copying.txt").read_bytes()
 	# Nothing generated in the checkout comes along: the build directory is where it was made.
 	assert not (ROOT / "source" / "linuxPlatform" / "installPaths.py").exists()
+
+
+def test_gdmLaunchersAndPolicyUseInstalledPaths(installed: Installed):
+	"""The two GDM startup paths must agree, and polkit must authorize the installed helper."""
+	helper = f"{PREFIX}/lib/linda-gdm/linda-set-gdm-autostart"
+	assert os.access(installed.path(helper), os.X_OK)
+	policy = installed.path(f"{PREFIX}/share/polkit-1/actions/io.github.mudb0y.linda.gdm.policy")
+	action = ET.parse(policy).find("action[@id='io.github.mudb0y.linda.gdm.configure']")
+	assert action is not None
+	assert action.findtext("annotate[@key='org.freedesktop.policykit.exec.path']") == helper
+	command = f"{PREFIX}/bin/python3 -ISB {PREFIX}/lib/linda-gdm/launch.py"
+	unit = installed.path(f"{PREFIX}/lib/systemd/user/linda-gdm.service")
+	desktop = installed.path(f"{PREFIX}/share/gdm/greeter/autostart/linda-gdm.desktop")
+	assert f"ExecStart={command}" in unit.read_text().splitlines()
+	assert f"Exec={command}" in desktop.read_text().splitlines()
 
 
 def test_installsTheGeneratedDocumentation(installed: Installed):
