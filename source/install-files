@@ -117,6 +117,7 @@ appModules/obu.py
 appModules/openwith.py
 appModules/outlook.py
 appModules/pidgin.py
+appModules/konversation.py
 appModules/plasmashell.py
 appModules/poedit.py
 appModules/powerpnt.py
