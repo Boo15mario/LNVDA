@@ -64,25 +64,28 @@ class Run:
 		return self.nodeStart + (self.nodeLength if flatOffset >= self.flatEnd else 0)
 
 
-def _embeddedChild(node: Node, offset: int, children: list[Node], index: int) -> Node | None:
-	"""The child the embedded object character at offset in node's text stands for, by its
-	hyperlink, or else as the index-th child that is not a run of text."""
-	client = handler.client()
+def _linkedChild(node: Node, offset: int) -> Node | None:
+	"""The child Chromium links to the embedded object character at offset."""
 	try:
 		link = call(node, Atspi.Hypertext.get_link_index, offset)
 		if link >= 0:
 			hyperlink = call(node, Atspi.Hypertext.get_link, link)
 			if hyperlink is not None:
-				child = client.node(call(node, lambda: hyperlink.get_object(0)))
-				if child is not None:
-					return child
+				return handler.client().node(call(node, lambda: hyperlink.get_object(0)))
 	except NodeGone:
 		pass
+	return None
+
+
+def _embeddedChildren(node: Node) -> list[Node]:
+	"""The children in embedded object order, leaving out runs of static text."""
+	client = handler.client()
 	try:
-		others = [c for c in children if not (client.role(c) == "static" and client.childCount(c) == 0)]
+		return [
+			c for c in client.children(node) if not (client.role(c) == "static" and client.childCount(c) == 0)
+		]
 	except NodeGone:
-		return None
-	return others[index] if index < len(others) else None
+		return []
 
 
 def _isBlock(node: Node) -> bool:
@@ -138,10 +141,7 @@ class EditorText:
 		if EMBEDDED_OBJECT not in text or depth >= MAX_DEPTH:
 			self._append(text, node, 0)
 			return
-		try:
-			children = client.children(node)
-		except NodeGone:
-			children = []
+		children = None
 		runStart = 0
 		index = 0
 		for offset, character in enumerate(text):
@@ -153,8 +153,18 @@ class EditorText:
 				continue
 			self._append(text[runStart:offset], node, runStart)
 			runStart = offset + 1
-			child = _embeddedChild(node, offset, children, index)
+			child = _linkedChild(node, offset)
+			if child is None:
+				# Enumerating and classifying the whole paragraph takes several round trips
+				# per child. Do it once, and only when a hyperlink did not give the answer.
+				if children is None:
+					children = _embeddedChildren(node)
+				if index < len(children):
+					child = children[index]
 			index += 1
+			if child in self.depths:
+				# A stale link must not introduce a cycle in the parents followed by shownLine.
+				child = None
 			try:
 				hasText = child is not None and "Text" in client.interfaces(child)
 			except NodeGone:
