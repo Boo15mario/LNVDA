@@ -582,6 +582,9 @@ class Client:
 	def selectedCount(self, node: Node) -> int:
 		return call(node, Atspi.Selection.get_n_selected_children)
 
+	def isChildSelected(self, node: Node, index: int) -> bool:
+		return call(node, Atspi.Selection.is_child_selected, index)
+
 	def selectChild(self, node: Node, index: int) -> bool:
 		"""Add the child at index to the selection of a container that has the Selection interface."""
 		return call(node, Atspi.Selection.select_child, index)

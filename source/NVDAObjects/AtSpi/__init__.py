@@ -1832,8 +1832,8 @@ class IconItem(AtSpi):
 
 	def _get_states(self) -> set[State]:
 		states = super().states
-		# Caja's icons carry neither sensitive nor enabled, and are usable; nor do they say when they are
-		# selected, so whether they are is left unsaid.
+		# Caja's icons are usable despite lacking sensitive and enabled. Its app module reads
+		# selection from the view because the icon's own states are unreliable.
 		states.discard(State.UNAVAILABLE)
 		states.discard(State.SELECTABLE)
 		states.discard(State.SELECTED)
