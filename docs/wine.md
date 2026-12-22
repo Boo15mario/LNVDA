@@ -89,7 +89,8 @@ If a game ships its own Controller Client, add `--no-shims` to `--setup-wine` to
 
 ## Troubleshooting
 
-* **A Wine setup window opens without a focused button.** When the bridge is connected, Linda reads the active dialog and you can use object navigation to review its text, progress bar and buttons. A window that closes before Wine can start the bridge may still be silent.
+* **Wine asks to install Mono or Gecko on first launch.** Wine can wait for your answer before it starts Linda's bridge. On X11, Linda announces the prompt and explains the initial choices. Install is the default button. Press Escape to cancel. During this step Linda cannot track the individual buttons or download progress. Use **Linda+R** to read the window with Tesseract OCR if available.
+* **A Wine setup window opens without a focused button.** Once the bridge connects, Linda reads the active dialog and you can use object navigation to review its text, progress bar and buttons.
 * **The game speaks but Linda can't read its controls.** A game can send messages to Linda without exposing controls to accessibility tools. A pure `win32` prefix supports the 32-bit Controller Client only. The full accessibility bridge needs a 64-bit prefix with WoW64.
 * **Linda cannot find the Wine binaries.** Check that your package includes the Wine bridge. For a build from source, see the [developer reference](#developer-reference).
 * **The log mentions an isolated mount namespace.** Use the [Steam launch option](#steam-and-proton) or [set up the prefix](#set-up-a-wine-prefix) to let the application connect from inside its container.
