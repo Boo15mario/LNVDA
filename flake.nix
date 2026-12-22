@@ -102,6 +102,7 @@
           louisTables = "${pkgs.liblouis}/share/liblouis/tables";
           cargoVendorDir = pkgs.rustPlatform.importCargoLock { lockFile = ./engine/Cargo.lock; };
           nvdaCldr = pkgs.callPackage ./nix/nvda-cldr.nix { };
+          mathcatForC = pkgs.callPackage ./nix/mathcat-for-c.nix { };
           espeak = pkgs.callPackage ./nix/espeak-ng.nix { };
 
           # What git describe says of the locked revision, which a flake input
@@ -239,6 +240,7 @@
               mdx-gh-links
               ;
             nvda-cldr = nvdaCldr;
+            mathcat-for-c = mathcatForC;
             linda-bench = bench;
             espeak-ng = espeak;
             openevv-libeci = openevvLibeci;

@@ -48,9 +48,23 @@ def test_sourceArchiveIncludesTheGuidesAndMatchesTheSpec():
 		)
 
 
-def test_vendoredCratesMatchTheLock():
-	vendor = Path(os.environ[SOURCES]) / "linda/vendor.tar.zst"
-	lock = tomllib.loads((ROOT / "engine/Cargo.lock").read_text(encoding="utf-8"))
+def test_mathcatIsAnIndependentSourcePackage():
+	directory = Path(os.environ[SOURCES]) / "mathcat-for-c"
+	package = ROOT / "packaging/mathcat"
+	source = json.loads((package / "source.json").read_text(encoding="utf-8"))
+	spec = (directory / "mathcat-for-c.spec").read_text(encoding="utf-8")
+	assert source["revision"] in spec
+	assert re.search(r"^Version:\s+(\S+)", spec, re.MULTILINE).group(1) == source["version"]
+	for name in ("Cargo.lock", "install.sh", "catch-panics.patch"):
+		assert (directory / name).read_bytes() == (package / name).read_bytes()
+	with (directory / f"MathCATForC-{source['version']}.tar.gz").open("rb") as stream:
+		assert hashlib.file_digest(stream, "sha256").hexdigest() == source["sha256"]
+
+
+@pytest.mark.parametrize(("name", "project"), [("linda", "engine"), ("mathcat-for-c", "packaging/mathcat")])
+def test_vendoredCratesMatchTheLock(name: str, project: str):
+	vendor = Path(os.environ[SOURCES]) / name / "vendor.tar.zst"
+	lock = tomllib.loads((ROOT / project / "Cargo.lock").read_text(encoding="utf-8"))
 	expected = {
 		f"vendor/{p['name']}-{p['version']}/.cargo-checksum.json": p["checksum"]
 		for p in lock["package"]
