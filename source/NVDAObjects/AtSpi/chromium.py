@@ -77,15 +77,24 @@ def _linkedChild(node: Node, offset: int) -> Node | None:
 	return None
 
 
-def _embeddedChildren(node: Node) -> list[Node]:
+def _embeddedChildren(node: Node, children: list[Node] | None = None) -> list[Node]:
 	"""The children in embedded object order, leaving out runs of static text."""
 	client = handler.client()
 	try:
-		return [
-			c for c in client.children(node) if not (client.role(c) == "static" and client.childCount(c) == 0)
-		]
+		if children is None:
+			children = client.children(node)
+		return [c for c in children if not (client.role(c) == "static" and client.childCount(c) == 0)]
 	except NodeGone:
 		return []
+
+
+def _embeddedChild(node: Node, offset: int, children: list[Node], index: int) -> Node | None:
+	"""Single lookup retained for app modules importing it through appModules.chromium."""
+	child = _linkedChild(node, offset)
+	if child is not None:
+		return child
+	others = _embeddedChildren(node, children)
+	return others[index] if 0 <= index < len(others) else None
 
 
 def _isBlock(node: Node) -> bool:

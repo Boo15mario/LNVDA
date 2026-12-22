@@ -141,6 +141,20 @@ result.append(editor.parents[first] == (root, 3))
 	assert done.value == [expected, 0, expected, 1, 2, True]
 
 
+def test_chromiumAppModuleCanStillResolveAnEmbeddedChild(tmp_path: Path):
+	code = (
+		EDITOR_CHILD
+		+ """
+from appModules import chromium as appModule
+
+result = appModule._embeddedChild(root, 3, [second, first], 0) == second
+"""
+	)
+	done = harness.runChild(tmp_path, code, prepare="config", timeout=60)
+	done.assertClean()
+	assert done.value is True
+
+
 EDITOR_LIMIT_CHILD = (
 	EDITOR_CHILD
 	+ """
