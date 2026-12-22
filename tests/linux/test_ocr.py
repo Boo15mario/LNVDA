@@ -436,3 +436,53 @@ with (
 		env={"LINDA_SESSION_TYPE": "wayland"},
 	)
 	assert not done.problems(), done.problems()
+
+
+def test_waylandPortalWithNoFrameReportsCaptureFailure(tmp_path: Path):
+	"""A portal can approve the request but never deliver a frame on a still desktop."""
+	done = harness.runChild(
+		tmp_path,
+		CHILD
+		+ """
+import os
+from unittest.mock import Mock, patch
+from contentRecog import recogUi
+from linuxPlatform import portalScreenCast as portal
+
+session = portal.ScreenCastSession()
+session.session = "/test/session"
+session.streams = [(1, {})]
+session.bus = Mock()
+reply, descriptors = Mock(), Mock()
+reply.unpack.return_value = (0,)
+descriptors.get.return_value = os.open(os.devnull, os.O_RDONLY)
+session.bus.call_with_unix_fd_list_sync.return_value = (reply, descriptors)
+gst = Mock(MSECOND=1_000_000)
+pipeline = gst.parse_launch.return_value
+sink = pipeline.get_by_name.return_value
+sink.emit.return_value = None
+result = Mock()
+result._targetIsCurrent.return_value = True
+with (
+	patch.object(portal.sessionLock, "isLocked", return_value=False),
+	patch.object(portal, "_loadGStreamer", return_value=(gst, Mock())),
+	patch.object(portal, "time") as clock,
+	patch.object(recogUi, "_activeRecog", result),
+	patch.object(recogUi.ui, "message") as message,
+):
+	clock.monotonic.side_effect = [0, 0, 11]
+	try:
+		session.capture()
+	except RuntimeError as error:
+		recogUi.WaylandRecogResult._deliverResult(result, error)
+	else:
+		raise AssertionError("A capture without a frame succeeded")
+	sink.emit.assert_called_once()
+	pipeline.set_state.assert_called_with(gst.State.NULL)
+	message.assert_called_once_with("The screen sharing portal did not send an image. Try again.")
+	assert recogUi._activeRecog is None
+	result._onFirstResult.assert_not_called()
+""",
+		env={"LINDA_SESSION_TYPE": "wayland"},
+	)
+	assert not done.problems(), done.problems()

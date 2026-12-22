@@ -397,7 +397,11 @@ class WaylandRecogResult(RefreshableRecogResultNVDAObject):
 
 	def _deliverResult(self, result):
 		global _activeRecog
-		from linuxPlatform.portalScreenCast import CaptureAuthorizationError, CaptureDependencyError
+		from linuxPlatform.portalScreenCast import (
+			CaptureAuthorizationError,
+			CaptureDependencyError,
+			CaptureFrameTimeout,
+		)
 
 		if not self._targetIsCurrent():
 			self._discard()
@@ -413,6 +417,11 @@ class WaylandRecogResult(RefreshableRecogResultNVDAObject):
 		if isinstance(result, CaptureAuthorizationError):
 			_activeRecog = None
 			ui.message(_("Screen capture permission denied or cancelled"))
+			return
+		if isinstance(result, CaptureFrameTimeout):
+			_activeRecog = None
+			# Translators: The Wayland portal approved screen sharing but sent no image for OCR.
+			ui.message(_("The screen sharing portal did not send an image. Try again."))
 			return
 		self._onFirstResult(result)
 

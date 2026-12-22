@@ -33,6 +33,10 @@ class CaptureAuthorizationError(RuntimeError):
 	"""Screen capture permission was denied or cancelled."""
 
 
+class CaptureFrameTimeout(RuntimeError):
+	"""The portal authorized the stream but no image arrived before the deadline."""
+
+
 def _loadGStreamer():
 	"""Load optional GStreamer components only when capture is requested."""
 	try:
@@ -243,7 +247,7 @@ class ScreenCastSession:
 				sample = sink.emit("try-pull-sample", 100 * Gst.MSECOND)
 
 			if sample is None:
-				raise RuntimeError("No PipeWire video frame received")
+				raise CaptureFrameTimeout("No PipeWire video frame received")
 
 			info = GstVideo.VideoInfo.new_from_caps(sample.get_caps())
 			width, height = info.width, info.height

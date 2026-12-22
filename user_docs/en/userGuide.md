@@ -1799,6 +1799,10 @@ You can also repeat the recognition command while recognition is pending to requ
 A denied or cancelled portal request does not produce a recognition result.
 
 If the required GStreamer components are missing, Linda announces the missing capture dependencies.
+On some Wayland desktops, including Sway with the wlroots portal, a still screen can delay the first image.
+If Linda says the portal did not send an image, press NVDA+control+shift+r to try again.
+You may need to approve sharing again.
+
 Automatic refresh, manual refresh and activation of recognized text are not supported on Wayland.
 The existing recognition language and automatically say all settings apply to Wayland recognition.
 
