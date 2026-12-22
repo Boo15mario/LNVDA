@@ -12,6 +12,10 @@ class QtReadOnlyText(ScriptableObject):
 		try:
 			info = self.makeTextInfo(position or textInfos.POSITION_CARET)
 			if direction is not None:
+				if unit == textInfos.UNIT_LINE and direction < 0:
+					# Moving back one unit from inside a line only reaches the start of that line.
+					info.expand(textInfos.UNIT_LINE)
+					info.collapse()
 				info.move(unit, direction)
 			elif position is None:
 				info.expand(textInfos.UNIT_LINE)

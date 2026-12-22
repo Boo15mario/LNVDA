@@ -113,6 +113,8 @@ def test_conferencingClient(desktop: DesktopSession, fixtureMode: str):
 	step(desktop, "Down", "Bob: hello everyone")
 	step(desktop, "Up", "Alice joined the channel.")
 	step(desktop, "ctrl+End", "Bob: hello everyone")
+	# Up also has to reach the previous line when the caret is inside the last line.
+	step(desktop, "Up", "Alice joined the channel.")
 	step(desktop, "ctrl+Home", "Alice joined the channel.")
 	step(desktop, "Right", "l")
 	step(desktop, "Left", "A")
