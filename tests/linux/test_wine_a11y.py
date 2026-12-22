@@ -2284,7 +2284,7 @@ class _WineTestHarness:
 			assert time.monotonic() < deadline, "Linda did not write wine-bridge.json"
 			time.sleep(0.05)
 
-	def spawnWine(self, exe: Path) -> subprocess.Popen[str]:
+	def spawnWine(self, exe: Path, *args: str) -> subprocess.Popen[str]:
 		env = {
 			**os.environ,
 			**WINE_ENV_DEFAULTS,
@@ -2292,7 +2292,7 @@ class _WineTestHarness:
 			"LINDA_WINE_BRIDGE_INFO": str(self.infoFile),
 		}
 		proc = subprocess.Popen(
-			["wine", str(exe)],
+			["wine", str(exe), *args],
 			env=env,
 			stdout=subprocess.PIPE,
 			stderr=subprocess.PIPE,
@@ -2385,6 +2385,33 @@ def test_setupDialogWithoutKeyboardFocus(wineRig: _WineTestHarness, tmp_path: Pa
 	children = wineRig.query("inspectChildren")["children"]
 	assert any(c["role"] == "PROGRESSBAR" and c["value"] == "35%" for c in children), children
 	assert any(c["role"] == "BUTTON" and c["name"] == "Install" for c in children), children
+	wineRig.finishClean()
+
+
+def test_geckoInstallerPresentsDialogTextAndButtons(wineRig: _WineTestHarness) -> None:
+	"""Wine puts the installer explanation and a link in one SysLink pane."""
+	wineRig.startBridge()
+	mark = wineRig.desktop.mark()
+	installer = wineRig.spawnWine(Path("control"), "appwiz.cpl,,install_gecko")
+	deadline = time.monotonic() + 30
+	while time.monotonic() < deadline:
+		focus = wineRig.query("inspectFocus")["focus"]
+		if focus["isWine"] and focus["role"] == "BUTTON" and focus["name"] == "Install":
+			break
+		if installer.poll() == 0:
+			pytest.skip("Wine did not need to ask for Gecko")
+		assert installer.poll() is None
+		time.sleep(0.1)
+	else:
+		raise AssertionError("The Gecko installer did not focus Install")
+	message = "Wine could not find a Gecko package"
+	assert message in (focus["fgDescription"] or "")
+	wineRig.desktop.expect("Install button Alt plus I", since=mark)
+	assert any(message in line for line in wineRig.desktop.spokenSince(mark))
+	mark = wineRig.desktop.mark()
+	wineRig.desktop.press("Tab")
+	wineRig.desktop.expect("Cancel button", since=mark)
+	wineRig.desktop.press("Escape")
 	wineRig.finishClean()
 
 

@@ -87,9 +87,17 @@ Setup runs without a display and leaves a running Linda instance alone. It initi
 
 If a game ships its own Controller Client, add `--no-shims` to `--setup-wine` to skip installing Linda's Controller Client DLLs. Automatic discovery and `--wine-exec` respect that choice for this prefix. Existing files stay in place. To enable installation again, repeat setup without `--no-shims`.
 
+## Wine Mono and Gecko on first launch
+
+Wine can wait for your answer before it starts Linda's bridge. On X11, Linda announces the prompt and explains the initial choices. Install is the default button. Press Escape to cancel. During this step Linda cannot track the individual buttons or download progress. Use **Linda+R** to read the window with Tesseract OCR if available.
+
+If you cancel, let Wine finish setting up the prefix. You can reopen the installer with Linda running to hear the full explanation and move between the buttons with **Tab**. For standard Wine, run the command for the component you need from the same environment, with the same `WINEPREFIX` as before.
+
+* For Mono, run `wine control appwiz.cpl,,install_mono`.
+* For Gecko, run `wine control appwiz.cpl,,install_gecko`.
+
 ## Troubleshooting
 
-* **Wine asks to install Mono or Gecko on first launch.** Wine can wait for your answer before it starts Linda's bridge. On X11, Linda announces the prompt and explains the initial choices. Install is the default button. Press Escape to cancel. During this step Linda cannot track the individual buttons or download progress. Use **Linda+R** to read the window with Tesseract OCR if available.
 * **A Wine setup window opens without a focused button.** Once the bridge connects, Linda reads the active dialog and you can use object navigation to review its text, progress bar and buttons.
 * **The game speaks but Linda can't read its controls.** A game can send messages to Linda without exposing controls to accessibility tools. A pure `win32` prefix supports the 32-bit Controller Client only. The full accessibility bridge needs a 64-bit prefix with WoW64.
 * **Linda cannot find the Wine binaries.** Check that your package includes the Wine bridge. For a build from source, see the [developer reference](#developer-reference).
