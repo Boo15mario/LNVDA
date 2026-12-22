@@ -35,7 +35,7 @@ from NVDAObjects.AtSpi.typeAhead import (
 	FirstLetterRows,
 	FirstLetterTable,
 )
-from NVDAObjects.AtSpi.words import EndOfWordMovement
+from NVDAObjects.AtSpi.words import EndOfWordMovement, WordMovement
 from NVDAObjects.behaviors import (
 	Dialog,
 	EditableTextWithAutoSelectDetection,
@@ -411,6 +411,8 @@ class AtSpi(NVDAObject):
 				clsList.append(JavaTypedOver)
 			elif self.toolkit in _END_OF_WORD_TOOLKITS:
 				clsList.append(EndOfWordMovement)
+			else:
+				clsList.append(WordMovement)
 			clsList.append(DeletionEcho)
 			clsList.append(EditableTextWithAutoSelectDetection)
 		elif role == Role.TERMINAL and "Text" in ifaces:
