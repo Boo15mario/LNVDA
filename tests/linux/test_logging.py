@@ -327,6 +327,36 @@ def test_logFilesAreTheUsersAlone(tmp_path: Path):
 	assert mode(chosen / "shared.log") == 0o644
 
 
+def test_missingOrEmptyLogKeepsTheLastUsefulRun(tmp_path: Path):
+	log = tmp_path / "nvda.log"
+	backup = tmp_path / "nvda-old.log"
+	backup.write_text("last useful run\n")
+	for empty in (False, True):
+		if empty:
+			log.write_text("")
+		done = harness.runChild(tmp_path, startLog(log))
+		done.assertClean()
+		assert log.is_file()
+		assert backup.read_text() == "last useful run\n"
+
+
+def test_failedRotationAppendsToThePreviousLog(tmp_path: Path):
+	log = tmp_path / "nvda.log"
+	log.write_text("last useful run\n")
+	(tmp_path / "nvda-old.log").mkdir()
+	done = harness.runChild(
+		tmp_path,
+		startLog(log)
+		+ """
+		log.info("new session")
+		result = logText()
+		""",
+	)
+	done.assertClean()
+	assert done.value.startswith("last useful run\n")
+	assert "new session" in done.value
+
+
 def test_logFileOptionAndRedirection(tmp_path: Path):
 	logDir = tmp_path / "chosen"
 	logDir.mkdir()
