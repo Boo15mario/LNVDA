@@ -53,6 +53,7 @@ import time
 
 import globalPluginHandler
 import globalVars
+import inputCore
 import nvwave
 import tones
 import _remoteClient
@@ -63,10 +64,20 @@ from scriptHandler import script
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def __init__(self):
 		super().__init__()
+		self.pending = {"NVDA+t", "escape", "f5", "enter", "rightArrow", "alt+tab", "control+a"}
+		inputCore.decide_executeGesture.register(self._observe)
 		nvwave.decide_playWaveFile.register(self._logWave)
 
 	def terminate(self):
+		inputCore.decide_executeGesture.unregister(self._observe)
 		nvwave.decide_playWaveFile.unregister(self._logWave)
+
+	def _observe(self, gesture):
+		if self.pending:
+			self.pending.discard(gesture.identifiers[-1].removeprefix("kb:"))
+			if not self.pending:
+				log.info("remote probe: all test commands received")
+		return True
 
 	def _logWave(self, fileName, **kwargs):
 		log.info(f"remote probe: wave {fileName}")
@@ -247,8 +258,8 @@ def test_controlledComputerTypesTheLeadersKeys(desktop: DesktopSession, tmp_path
 		launch = controlled.close()
 	launch.assertClean(logNames=("nvda.log",))
 	log = launch.text("nvda.log")
-	for gesture in ("NVDA+t", "escape", "f5", "enter", "rightArrow", "alt+tab", "control+a"):
-		assert f"Input: kb(desktop):{gesture}\n" in log, gesture
+	assert "remote probe: all test commands received" in log
+	assert "Input: kb" not in log
 	assert "NoLinuxImplementation" not in log
 
 

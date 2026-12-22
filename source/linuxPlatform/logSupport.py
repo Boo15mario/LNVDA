@@ -32,7 +32,7 @@ _crashDumpFile: TextIO | None = None
 def stateDirectory() -> str:
 	"""Linda's directory under the XDG state home, created when missing.
 
-	The log records every key typed at the input log levels, so the directory is the user's alone.
+	Speech debugging can include private text, so the directory is the user's alone.
 	"""
 	path = xdg.userStateDir()
 	try:
