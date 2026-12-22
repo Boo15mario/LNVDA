@@ -2483,7 +2483,7 @@ class KernelKeySource:
 			repeat=item.value == KEY_REPEAT,
 			reachedApplication=True,
 			text=text,
-			# A dead key types its accent into the next character, and is masked in the log as it is.
+			# A dead key counts as typing. Its accent goes into the next character.
 			typing=(bool(text) and text.isprintable() or dead) and not effective & x11.COMMAND_MODS,
 			time=item.time,
 			capsLockWasOn=bool(item.locked & X.LockMask),
