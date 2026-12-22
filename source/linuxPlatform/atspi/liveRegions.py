@@ -262,7 +262,7 @@ def _textInserted(event) -> None:
 			return
 		global _lastLiveText
 		_lastLiveText = (source.busName, text, time.monotonic())
-		log.debug(f"Live region, {politeness}: {text!r}")
+		log.debug(f"Live region, {politeness}")
 		_report(text, politeness)
 
 
@@ -324,7 +324,7 @@ def _alertShown(source: Node) -> None:
 	)
 	if text and text != name:
 		sequence.append(text)
-	log.debug(f"Alert on a page: {sequence!r}")
+	log.debug("Alert on a page")
 	speech.speak(sequence, priority=Spri.NOW)
 
 

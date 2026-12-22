@@ -276,6 +276,8 @@ liveRegions.forget()
 config.conf = {"presentation": {"reportDynamicContentChanges": True}}
 
 reported = []
+messages = []
+liveRegions.log.debug = messages.append
 liveRegions._report = lambda text, politeness: reported.append((text, politeness))
 liveRegions._isInForegroundPage = lambda node: True
 
@@ -330,6 +332,7 @@ liveRegions._textInserted(("object:text-changed:insert", childNode, 0, 4, "Done"
 afterDiff = list(reported)
 
 result = {
+	"messages": messages,
 	"afterDup": afterDup,
 	"afterOtherBus": afterOtherBus,
 	"afterWindow": afterWindow,
@@ -338,6 +341,7 @@ result = {
 """,
 	)
 	assert value["afterDup"] == [["Saved", "polite"]]
+	assert not any("Saved" in message or "Done" in message for message in value["messages"])
 	assert value["afterOtherBus"] == [["Saved", "polite"], ["Saved", "polite"]]
 	assert value["afterWindow"] == [["Saved", "polite"], ["Saved", "polite"], ["Saved", "polite"]]
 	assert value["afterDiff"] == [
@@ -582,22 +586,28 @@ from linuxPlatform import vbufLib, vbufUpdates
 
 built = []
 queued = []
+messages = []
+vbufUpdates.log.debug = messages.append
+vbufUpdates.log.debugWarning = messages.append
 fakeReplacement = object()
 vbufLib.buildReplacement = lambda stream: built.append(stream) or fakeReplacement
 queueHandler.queueFunction = lambda q, fn, *args: queued.append((fn.__name__, args))
 
-buf = types.SimpleNamespace(busName=":1.90", docPath="/doc/spa")
+buf = types.SimpleNamespace(busName=":1.90", docPath="/doc/spa", VBufHandle=1, applyUpdate=lambda stream: False)
+vbufUpdates._requestResync = lambda *args: None
+vbufUpdates._release = lambda *args, **kwargs: None
 stream = types.SimpleNamespace(replacement=None)
 batch = types.SimpleNamespace(
 	busName=":1.90",
 	docPath="/doc/spa",
 	events=("urlChanged",),
 	stream=stream,
-	info={"docURL": "https://example.com/next"},
+	info={"docURL": "https://example.com/next", "objects": 42, "signals": ["reconcile"]},
 )
 vbufUpdates._buffers[(":1.90", "/doc/spa")] = buf
 try:
 	vbufUpdates._apply(batch)
+	vbufUpdates._applyToBuffer(buf, batch)
 finally:
 	vbufUpdates._buffers.pop((":1.90", "/doc/spa"), None)
 
@@ -605,12 +615,19 @@ result = {
 	"builtCount": len(built),
 	"replacementSet": stream.replacement is fakeReplacement,
 	"queued": [name for name, _args in queued],
+	"messages": messages,
+	"url": batch.info.get("docURL"),
 }
 """,
 	)
 	assert value["builtCount"] == 1
 	assert value["replacementSet"]
 	assert value["queued"] == ["_applyToBuffer"]
+	assert value["url"] == "https://example.com/next"
+	assert len(value["messages"]) == 2
+	for message in value["messages"]:
+		assert "example.com" not in message
+		assert "42" in message and "reconcile" in message
 
 
 def test_gtk414FocusRetriesAndX11ActiveWindowFallback(tmp_path: Path):
