@@ -21,6 +21,8 @@ For other large changes, use an existing issue or [open one](https://github.com/
 
 ## Report a problem
 
+Linda does not and will not officially support Windows add-ons, third-party synthesizer add-ons or third-party voice packages. Report compatibility problems to the developer of the add-on or package. If you can reproduce the problem in Linda itself, for example with add-ons disabled and the built-in eSpeak NG synthesizer, we'd like to hear about it.
+
 [Open a Linda issue](https://github.com/getlinda/linda/issues/new) and include as many of these details as you can.
 
 * What you did, starting from a point somebody else can reproduce.
