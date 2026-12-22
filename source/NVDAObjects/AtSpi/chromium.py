@@ -231,7 +231,14 @@ class EditorText:
 				return run.flatStart
 			if nodeOffset == run.nodeStart + run.nodeLength:
 				ending = run.flatEnd
-		return self.boundaries.get((node, nodeOffset), ending)
+		# A caret at the end of the parent's own text precedes the line break
+		# we inserted before the next embedded paragraph.
+		return ending if ending is not None else self.boundaries.get((node, nodeOffset))
+
+	def _flatOffset(self, node: Node, nodeOffset: int) -> int | None:
+		"""For a screen line, an embedded paragraph starts after its inserted break."""
+		start = self.boundaries.get((node, nodeOffset))
+		return start if start is not None else self.offsetOf(node, nodeOffset)
 
 	def shownLine(self, offset: int) -> tuple[int, int] | None:
 		"""The line of the screen the character at offset is on, as (start, end) in the whole text,
@@ -252,8 +259,8 @@ class EditorText:
 			return None
 		if not line.start_offset <= nodeOffset < line.end_offset:
 			return None
-		start = self.offsetOf(node, line.start_offset)
-		end = self.offsetOf(node, line.end_offset)
+		start = self._flatOffset(node, line.start_offset)
+		end = self._flatOffset(node, line.end_offset)
 		if start is None or end is None or not start <= offset < end:
 			return None
 		return (start, end)

@@ -172,6 +172,27 @@ def test_anEditorIsReadUpToTheLimitAndNoFurther(tmp_path: Path):
 	assert done.value == "abc0123456789xyz", done.value
 
 
+def test_editorCaretAtEndOfFirstLineBeforeEmbeddedBlock(tmp_path: Path):
+	"""At the end of the editor's own text the caret precedes the synthetic paragraph break."""
+	code = (
+		EDITOR_CHILD
+		+ """
+client = StandIn()
+chromium.handler.client = lambda: client
+client.caretOffset = lambda node: 3 if node == root else -1
+client.attributes = lambda node: {"display": "block"}
+client.characterCount = lambda node: len(texts[node])
+texts[root] = "one" + chromium.EMBEDDED_OBJECT
+texts[first] = "two"
+editor = chromium.EditorText(root)
+result = [editor.text, editor.caret()]
+"""
+	)
+	done = harness.runChild(tmp_path, code, prepare="config", timeout=60)
+	done.assertClean()
+	assert done.value == ["one\ntwo", 3]
+
+
 def test_editorCaretAtEmptyAndEmbeddedTextBoundaries(tmp_path: Path):
 	code = (
 		EDITOR_CHILD
