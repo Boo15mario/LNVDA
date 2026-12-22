@@ -394,6 +394,8 @@ linuxPlatform/resourceMonitor/gui.py
 linuxPlatform/resourceMonitor/network.py
 linuxPlatform/resourceMonitor/system.py
 linuxPlatform/say.py
+linuxPlatform/kwinScreenshot.py
+linuxPlatform/portalScreenCast.py
 linuxPlatform/screenBitmap.py
 linuxPlatform/session.py
 linuxPlatform/sessionClient.py
