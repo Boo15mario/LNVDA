@@ -27,6 +27,7 @@ from locationHelper import RectLTWH
 from NVDAObjects import NVDAObject
 from NVDAObjects.AtSpi.chromium import ChromiumObject, ChromiumRichTextEditor, WebLandmark
 from NVDAObjects.AtSpi.deletion import DeletionEcho, JavaTypedOver
+from NVDAObjects.AtSpi.qtText import QtReadOnlyText
 from NVDAObjects.AtSpi.terminal import VteTerminal
 from NVDAObjects.AtSpi.textInfo import AtspiTextInfo
 from NVDAObjects.AtSpi.typeAhead import (
@@ -413,6 +414,14 @@ class AtSpi(NVDAObject):
 				clsList.append(EndOfWordMovement)
 			else:
 				clsList.append(WordMovement)
+			if (
+				self.toolkit == QT
+				and self.atspiRole in ("text", "label")
+				and {"focusable", "multi-line", "read-only"} <= states
+				and "editable" not in states
+				and {"Text", "EditableText"} <= ifaces
+			):
+				clsList.append(QtReadOnlyText)
 			clsList.append(DeletionEcho)
 			clsList.append(EditableTextWithAutoSelectDetection)
 		elif role == Role.TERMINAL and "Text" in ifaces:
@@ -638,6 +647,15 @@ class AtSpi(NVDAObject):
 			# Windows presents a password field as an edit field with the protected state.
 			return Role.EDITABLETEXT
 		if raw == "label":
+			# Qt exposes read-only QTextBrowser widgets as labels, even
+			# when they support keyboard focus and caret navigation.
+			if (
+				self.toolkit == QT
+				and {"focusable", "multi-line", "read-only"} <= self.atspiStates
+				and "editable" not in self.atspiStates
+				and {"Text", "EditableText"} <= self.atspiInterfaces
+			):
+				return Role.EDITABLETEXT
 			# A page's label element is IAccessible2's label, which NVDA leaves out of the focus
 			# ancestry: a radio button inside one would be announced after its own name.
 			if self.toolkit == GECKO:
