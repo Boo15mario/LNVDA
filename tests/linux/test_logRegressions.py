@@ -352,6 +352,66 @@ result = {
 	]
 
 
+def test_liveRegionBoundsEvenMissingAndCyclicChildren(tmp_path: Path):
+	"""Count every child lookup, including links that have gone or point back at the parent."""
+	value = _run(
+		tmp_path,
+		r"""
+from linuxPlatform.atspi import client, liveRegions
+from linuxPlatform.atspi.client import Node
+
+root = Node(":1.40", "/live", None)
+child = Node(":1.40", "/live/child", None)
+liveRegions.TEXT_NODE_LIMIT = 4
+lookups = []
+
+def linked(node, offset):
+	lookups.append(offset)
+	return None
+
+liveRegions._linkedObject = linked
+gatherer = liveRegions._Gatherer()
+gatherer.gather(root, text=liveRegions.EMBEDDED * 100 + "Done")
+result = [len(lookups), gatherer.text().endswith("Done")]
+
+class Client:
+	def interfaces(self, node):
+		return {"Text"} if node == child else set()
+
+	def states(self, node):
+		return set()
+
+	def attributes(self, node):
+		return {}
+
+	def text(self, node):
+		return "Received"
+
+	def childAt(self, node, index):
+		lookups.append(index)
+		return (root, child, None)[index % 3]
+
+	def childCount(self, node):
+		return 100
+
+	def children(self, node, limit):
+		return [self.childAt(node, i) for i in range(limit)]
+
+	def name(self, node):
+		return ""
+
+	description = name
+
+client.client = Client()
+lookups.clear()
+gatherer = liveRegions._Gatherer()
+gatherer.gather(root)
+result.extend((len(lookups), gatherer.text()))
+""",
+	)
+	assert value == [3, True, 3, "Received"]
+
+
 def test_focusFloodAndDuplicateWindowEventsCoalesced(tmp_path: Path):
 	"""pumpAll coalesces interleaved focus+selected floods to one _processFocus, flushes before
 	text-changed, and _coalesced collapses consecutive identical window activation events."""
