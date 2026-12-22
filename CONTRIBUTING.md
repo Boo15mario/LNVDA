@@ -40,6 +40,7 @@ For a keyboard problem, mention your layout and which key you use as the Linda k
 * Give each PR one purpose. If a packaging test uncovers a browser bug, send the browser fix separately so we can test and review it on its own.
 * Keep Linux platform code in [source/linuxPlatform](source/linuxPlatform/). Keep changes to shared NVDA files small and explain why they are needed.
 * Follow the existing Python style, including tabs for indentation. Run Ruff through Meson's lint suite.
+* For native Linux work, follow the [C++ guidelines](docs/cpp-guidelines.md) on ownership, interface compatibility and testing.
 * **Never add logging of key presses, key names, key codes or typed characters at any log level.** Leave NVDA's own speech debug logging as upstream provides it.
 
 ### Using AI tools
