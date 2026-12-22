@@ -332,7 +332,11 @@ class AtspiTextInfo(OffsetsTextInfo):
 		line = self.__dict__.get("lineCache")
 		if self.encoding is not None or not line or not line[0] <= start < end <= line[1]:
 			return (start, end)
-		lineStart, _lineEnd, text = line
+		lineStart, lineEnd, text = line
+		if len(text) != lineEnd - lineStart:
+			# The toolkit's offsets and text disagree. Keep the segmenter's result
+			# without indexing a possibly shorter line for punctuation.
+			return (start, end)
 		first, last = start - lineStart, end - lineStart
 		word = (start, end)
 		if _isPathPunctuation(text[first]):

@@ -61,6 +61,29 @@ def test_aShortcutOfSpacesIsNoShortcut(tmp_path: Path):
 	assert done.value["one"], done.value
 
 
+def test_wordReviewWhenTheLineIsShorterThanItsReportedRange(tmp_path: Path):
+	"""A stale line end can still encompass a word offset beyond the text the toolkit returned."""
+	code = """
+from types import SimpleNamespace
+
+import eventHandler  # noqa: F401
+from NVDAObjects.AtSpi.textInfo import AtspiTextInfo
+
+info = object.__new__(AtspiTextInfo)
+info.textSourceCache = SimpleNamespace(
+	unit="codepoints",
+	stringAtOffset=lambda offset, unit: (2, 8, "hi"),
+	characterCount=lambda: 8,
+)
+info._shown = lambda text: text
+info._getEffectiveWordSegFlag = lambda: None
+result = info._getOwnWordOffsets(6)
+"""
+	done = harness.runChild(tmp_path, code, prepare="config", timeout=60)
+	done.assertClean()
+	assert done.value == [6, 7]
+
+
 #: A Chromium editor's text with a child whose text reaches the limit of what is read, and more after it.
 EDITOR_CHILD = """
 # First, which settles the import cycle that api's own imports enter.
