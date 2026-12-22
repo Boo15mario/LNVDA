@@ -158,6 +158,40 @@ def test_anEditorIsReadUpToTheLimitAndNoFurther(tmp_path: Path):
 	assert done.value == "abc0123456789xyz", done.value
 
 
+def test_editorCaretAtEmptyAndEmbeddedTextBoundaries(tmp_path: Path):
+	code = (
+		EDITOR_CHILD
+		+ """
+client = StandIn()
+chromium.handler.client = lambda: client
+client.caretOffset = lambda node: offsets.get(node, -1)
+offsets = {root: 0}
+texts[root] = ""
+result = [chromium.EditorText(root).caret()]
+
+# The editor reports a caret either side of the embedded paragraphs, and neither
+# paragraph reports one. Prefer a paragraph's own offset once it has one.
+texts[root] = chromium.EMBEDDED_OBJECT * 2
+texts[first] = "one"
+texts[second] = "two"
+editor = chromium.EditorText(root)
+for offset in (0, 1, 2):
+	offsets[root] = offset
+	result.append(editor.caret())
+offsets[first] = 2
+result.append(editor.caret())
+offsets.clear()
+try:
+	editor.caret()
+except RuntimeError:
+	result.append("absent")
+"""
+	)
+	done = harness.runChild(tmp_path, code, prepare="config", timeout=60)
+	done.assertClean()
+	assert done.value == [0, 0, 3, 6, 2, "absent"]
+
+
 #: A program that draws its own cursor, whose typed-in row was cleared by a key NVDA does not follow, as
 #: Control+U, while NVDA's column for its cursor is still where typing left it.
 DRAWN_ROW_CHILD = """

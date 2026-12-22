@@ -107,10 +107,10 @@ class EditorText:
 		self.length = 0
 		#: The line break owed after a paragraph, given once something follows it, as (its node, its length).
 		self._break: tuple[Node, int] | None = None
-		#: Each object inside the editor, as the object whose text holds its embedded object character and
-		#: that character's offset there; and where in the whole text its own text starts.
+		#: Each object's parent and the offset of its embedded object character there.
 		self.parents: dict[Node, tuple[Node, int]] = {}
-		self.childStarts: dict[tuple[Node, int], int] = {}
+		#: Caret positions with no text run of their own, in the whole editor's offsets.
+		self.boundaries: dict[tuple[Node, int], int] = {}
 		#: The objects that are paragraphs, which say where the screen breaks their lines: the editor
 		#: itself, and each block inside it.
 		self.blocks: set[Node] = {root}
@@ -137,6 +137,9 @@ class EditorText:
 		try:
 			text = client.text(node)
 		except NodeGone:
+			return
+		if not text:
+			self.boundaries[node, 0] = self.length
 			return
 		if EMBEDDED_OBJECT not in text or depth >= MAX_DEPTH:
 			self._append(text, node, 0)
@@ -184,8 +187,9 @@ class EditorText:
 			if block:
 				self.blocks.add(child)
 			before = self.length
-			self.childStarts[(node, offset)] = before
+			self.boundaries[node, offset] = before
 			self._add(child, depth + 1)
+			self.boundaries[node, offset + 1] = self.length
 			if block and self.length > before:
 				try:
 					self._break = (child, client.characterCount(child))
@@ -218,15 +222,7 @@ class EditorText:
 				return run.flatStart
 			if nodeOffset == run.nodeStart + run.nodeLength:
 				ending = run.flatEnd
-		if ending is not None:
-			return ending
-		return None
-
-	def _flatOffset(self, node: Node, nodeOffset: int) -> int | None:
-		"""The offset in the whole text of node's own nodeOffset, an embedded object character's among
-		them: where the text of the object it stands for starts."""
-		start = self.childStarts.get((node, nodeOffset))
-		return start if start is not None else self.offsetOf(node, nodeOffset)
+		return self.boundaries.get((node, nodeOffset), ending)
 
 	def shownLine(self, offset: int) -> tuple[int, int] | None:
 		"""The line of the screen the character at offset is on, as (start, end) in the whole text,
@@ -247,8 +243,8 @@ class EditorText:
 			return None
 		if not line.start_offset <= nodeOffset < line.end_offset:
 			return None
-		start = self._flatOffset(node, line.start_offset)
-		end = self._flatOffset(node, line.end_offset)
+		start = self.offsetOf(node, line.start_offset)
+		end = self.offsetOf(node, line.end_offset)
 		if start is None or end is None or not start <= offset < end:
 			return None
 		return (start, end)
