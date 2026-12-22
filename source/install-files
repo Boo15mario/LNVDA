@@ -4,6 +4,7 @@ NVDAObjects/AtSpi/__init__.py
 NVDAObjects/AtSpi/chromium.py
 NVDAObjects/AtSpi/compoundText.py
 NVDAObjects/AtSpi/deletion.py
+NVDAObjects/AtSpi/qtText.py
 NVDAObjects/AtSpi/terminal.py
 NVDAObjects/AtSpi/textInfo.py
 NVDAObjects/AtSpi/typeAhead.py
