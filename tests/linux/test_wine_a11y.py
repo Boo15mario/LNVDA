@@ -1314,6 +1314,14 @@ static LRESULT CALLBACK uia_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 		return 0;
 	}
 	if (msg == WM_KEYDOWN && wp == VK_F3) {
+		// Prism stops speech with an explicitly empty notification before its next message.
+		BSTR stop = SysAllocString(L"");
+		BSTR activity = SysAllocString(L"Inventory");
+		UiaRaiseNotificationEvent(
+			g_root, NotificationKind_ActionCompleted, NotificationProcessing_ImportantMostRecent, stop, activity
+		);
+		SysFreeString(activity);
+		SysFreeString(stop);
 		HANDLE worker = CreateThread(nullptr, 0, notify_without_window, nullptr, 0, nullptr);
 		if (worker) CloseHandle(worker);
 		return 0;
@@ -3005,6 +3013,7 @@ def test_customUiaProviderAndEvents(
 	else:
 		raise AssertionError(f"Expected an Inventory updated notification, got {evs!r}")
 	notifEv = next(e for e in notif if e.get("liveText") == "Inventory updated")
+	assert any(e.get("liveText") == "" and e["notificationProcessing"] == 1 for e in notif), notif
 	assert notifEv["api"] == "uia"
 	assert notifEv["notificationKind"] == 4  # NotificationKind_Other
 	assert notifEv["notificationProcessing"] == 2  # NotificationProcessing_All
@@ -3731,14 +3740,24 @@ def test_notificationDeliveryChecksForegroundAndProcessing(tmp_path: Path) -> No
 		):
 			reading.isRunning.return_value = False
 			obj.event_UIA_notification(4, 1, "Background")
+			obj.event_UIA_notification(2, 1, "")
 			foreground.return_value = True
 			obj.event_UIA_notification(4, 3, " ")
+			obj.event_UIA_notification(2, 1, None)
+			obj.event_UIA_notification(2, 2, "")
 			present.assert_not_called()
 			cancel.assert_not_called()
+			for processing in (1, 3):
+				obj.event_UIA_notification(2, processing, "")
+				cancel.assert_called_once()
+				present.assert_not_called()
+				cancel.reset_mock()
 			obj.event_UIA_notification(4, 3, "Ready")
 			cancel.assert_called_once()
 			present.assert_called_once_with("Ready", speechPriority=None)
 			reading.isRunning.return_value = True
+			obj.event_UIA_notification(2, 1, "")
+			present.assert_called_once()
 			obj.event_UIA_notification(4, 1, "Turn left")
 			present.assert_called_with("Turn left", speechPriority=speech.priorities.Spri.NOW)
 			cancel.assert_called_once()

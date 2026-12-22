@@ -98,6 +98,8 @@ If you cancel, let Wine finish setting up the prefix. You can reopen the install
 
 ## Troubleshooting
 
+* **Wine prefix setup is missing from Tools.** This command needs a build with the Wine bridge and a session that can save settings. Check that you're running your usual copy of Linda outside secure mode.
+* **A game keeps talking after you tell it to stop.** If you previously set up the prefix, close its applications and [repeat setup](#set-up-a-prefix-from-the-tools-menu) after updating Linda. This refreshes the bridge files inside the prefix. Linda handles stop requests from a foreground game's UI Automation notifications, including those sent by Prism.
 * **A Wine setup window opens without a focused button.** Once the bridge connects, Linda reads the active dialog and you can use object navigation to review its text, progress bar and buttons.
 * **The game speaks but Linda can't read its controls.** A game can send messages to Linda without exposing controls to accessibility tools. A pure `win32` prefix supports the 32-bit Controller Client only. The full accessibility bridge needs a 64-bit prefix with WoW64.
 * **Linda cannot find the Wine binaries.** Check that your package includes the Wine bridge. For a build from source, see the [developer reference](#developer-reference).
