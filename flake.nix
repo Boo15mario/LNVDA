@@ -131,6 +131,8 @@
             LINDA_ICU_LIB_DIR = "${lib.getLib pkgs.icu}/lib";
             # ICU exports every C symbol with this suffix, as in ubrk_open_78.
             LINDA_ICU_VERSION_MAJOR = lib.versions.major pkgs.icu.version;
+            LINDA_MATHCAT_LIB = "${mathcatForC}/lib/libmathcat_c.so.${mathcatForC.version}";
+            LINDA_MATHCAT_DIR = "${mathcatForC}/share/mathcat";
             LINDA_ESPEAK_LIB = "${espeak}/lib/libespeak-ng.so.1";
             LINDA_ESPEAK_DATA_DIR = "${espeak}/share/espeak-ng-data";
             # linuxPlatform.synthDriverPaths puts it on NVDA's driver search path.
@@ -490,9 +492,6 @@
               # library built in the checkout keeps it.
               export LINDA_VBUF_LIB=''${LINDA_VBUF_LIB:-${libraries}/lib/linda/libnvdaVbuf.so}
               export LINDA_VBUF_ENGINE=''${LINDA_VBUF_ENGINE:-${libraries}/lib/linda/libbre_vbuf.so}
-              # MathCAT, with its rules beside it, which libmathcat_py loads in place of a Python module.
-              export LINDA_MATHCAT_LIB=''${LINDA_MATHCAT_LIB:-${libraries}/lib/linda/liblinda_mathcat.so}
-              export LINDA_MATHCAT_DIR=''${LINDA_MATHCAT_DIR:-${libraries}/lib/linda/mathcatAssets}
               ${lib.optionalString (wineBridge != null) ''
                 export LINDA_WINE_DIR=''${LINDA_WINE_DIR:-${wineBridge}}
               ''}
